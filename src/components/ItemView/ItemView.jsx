@@ -8,7 +8,7 @@ import { barePhone, durationName, forSale, formatCoords, isGift, formatPrice, fo
 import { contactHref } from "../../utils/dialing.js";
 import { MESSAGES_EVENT } from "../Header/Header.jsx";
 import { directionsUrl } from "../../utils/mapbox.js";
-import { DAY_UNIT, cellsOn, clockOf, dayBands, hoursOn, dayPrice as ruledDayPrice, inBands, inquiryUnitOf, minDurationOf, minutesOf, priceNow, priceUnitOf, unitOf } from "../../utils/rates.js";
+import { DAY_UNIT, cellsOn, clockOf, dayBands, hoursOn, dayPrice as ruledDayPrice, fixedDurationOf, inBands, inquiryUnitOf, minDurationOf, minutesOf, priceNow, priceUnitOf, unitOf } from "../../utils/rates.js";
 import Calendar, { dayStates, quote, reading, slotStates } from "../Calendar/index.js";
 import CategoryIcon from "../CategoryIcon/index.js";
 import { Rating } from "../ReviewModal/index.js";
@@ -293,7 +293,11 @@ export default function ItemView({
   // By the time, a stretch shorter than one booking may be cannot be asked for.
   const minDuration = minDurationOf(item);
   const tooShort = bySlot && Boolean(picked) && minutesOf(picked.end) - minutesOf(picked.start) < minDuration;
-  const ready = bySlot ? chosenSlots.length > 0 && !tooShort : Boolean(price) && !timesWrong;
+  // And where its bookings are one length, no other can.
+  const fixedDuration = fixedDurationOf(item);
+  const wrongLength =
+    bySlot && fixedDuration && Boolean(picked) && minutesOf(picked.end) - minutesOf(picked.start) !== minDuration;
+  const ready = bySlot ? chosenSlots.length > 0 && !tooShort && !wrongLength : Boolean(price) && !timesWrong;
   const total = bySlot ? slotTotal : price?.total;
   const url = `${window.location.origin}${itemPath(item)}`;
 
@@ -326,6 +330,8 @@ export default function ItemView({
           ? t("booking.unavailable")
           : error.code === "TIME_TOO_SHORT"
             ? t("booking.tooShort", { duration: durationName(minDuration, t) })
+          : error.code === "TIME_NOT_FIXED"
+            ? t("booking.fixedLength", { duration: durationName(minDuration, t) })
           : error.code === "ALREADY_REQUESTED"
             ? t("booking.already")
             : error.code === "TIME_REQUIRED" || error.code === "TIME_ORDER"
@@ -879,6 +885,7 @@ export default function ItemView({
                 onChange={item.spot ? undefined : setPicked}
                 unit={unitOf(item)}
                 least={minDuration}
+                fixed={fixedDuration}
                 today={day === today()}
               />
               {/* And the piece of the clock it is asked for in — which a
@@ -887,7 +894,9 @@ export default function ItemView({
                 <p className={`${styles.small} ${styles.tip}`}>
                   {t("calendar.bookingUnit", { unit: unitName(unitOf(item), t) })}
                   {/* And the shortest it may be, where that is more than one step. */}
-                  {minDuration > unitOf(item) && ` · ${t("calendar.minDuration", { duration: durationName(minDuration, t) })}`}
+                  {fixedDuration
+                    ? ` · ${t("calendar.fixedDuration", { duration: durationName(minDuration, t) })}`
+                    : minDuration > unitOf(item) && ` · ${t("calendar.minDuration", { duration: durationName(minDuration, t) })}`}
                 </p>
               )}
             </>
@@ -934,7 +943,8 @@ export default function ItemView({
               <p className={styles.chosen}>
                 {!selection ? (
                   bySlot ? (
-                    t("calendar.pickDay")
+                    // What to do first, said in ink.
+                    <span className={styles.prompt}>{t("calendar.pickDay")}</span>
                   ) : (
                     t("calendar.pick")
                   )
@@ -943,6 +953,8 @@ export default function ItemView({
                     <span>
                       {bySlot && !picked
                         ? `${chosen} · ${t("calendar.pickSlots")}`
+                        : wrongLength
+                          ? `${chosen} · ${t("booking.fixedLength", { duration: durationName(minDuration, t) })}`
                         : tooShort
                           ? `${chosen} · ${t("booking.tooShort", { duration: durationName(minDuration, t) })}`
                           : chosen}

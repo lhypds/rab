@@ -12,7 +12,7 @@ import { dialCodeOf } from "../../utils/dialing.js";
 import { AREA_TYPES, MAPBOX_TOKEN, addressLanguage, areaAt, areaOf, areasAt, geocode, locate, locationPermission, postcodeOf, savedView } from "../../utils/mapbox.js";
 import { cancelLine } from "../../utils/bookings.js";
 import { openPreview, writePreview } from "../../utils/preview.js";
-import { clockOf, hourPrice, inquiryUnitOf, INQUIRY_UNITS, listPrice, minDurationOf, minutesOf, openByRule, priceUnitOf, STEP, unitOf, UNITS } from "../../utils/rates.js";
+import { clockOf, fixedDurationOf, hourPrice, inquiryUnitOf, INQUIRY_UNITS, listPrice, minDurationOf, minutesOf, openByRule, priceUnitOf, STEP, unitOf, UNITS } from "../../utils/rates.js";
 import { currentRegion, loadRegion, useRegion } from "../../utils/region.js";
 import { useAuth } from "../AuthProvider/index.js";
 import Calendar from "../Calendar/index.js";
@@ -82,7 +82,7 @@ const BULK_KEYS = {
   category: ["category"],
   region: ["region", "moreRegions"],
   location: ["latitude", "longitude", "place"],
-  terms: ["rentable", "mode", "unit", "minDuration", "priceUnit", "rates", "hours", "hoursOff", "openDays", "dayHours", "currency", "deposit", "salePrice", "forSale", "gift", "closed", "opened"],
+  terms: ["rentable", "mode", "unit", "minDuration", "fixedDuration", "priceUnit", "rates", "hours", "hoursOff", "openDays", "dayHours", "currency", "deposit", "salePrice", "forSale", "gift", "closed", "opened"],
   cancel: ["cancel"],
   contacts: ["contacts", "followContacts"],
 };
@@ -236,6 +236,8 @@ function startingFieldsAsSaved(item, calendar, lang) {
     unit: unitOf(item),
     // The shortest stretch one booking may be: a whole number of that unit.
     minDuration: minDurationOf(item),
+    // Whether a booking is exactly that long, rather than that long at least.
+    fixedDuration: fixedDurationOf(item),
     // And the stretch of the clock its prices are for, which is its own choice.
     priceUnit: priceUnitOf(item),
     // The hours it can be had, in two parts: the rules (`hourRules`), and what
@@ -1270,6 +1272,7 @@ export default function ItemModal({ isOpen, item: given = null, bulk = null, cal
     mode,
     unit: fields.unit,
     minDuration: wholeSteps(fields.minDuration, fields.unit),
+    fixedDuration: mode === "time" && fields.fixedDuration,
     priceUnit: inquiry ? fields.inquiryUnit : fields.priceUnit,
     cancel,
     deposit,
@@ -1387,6 +1390,7 @@ export default function ItemModal({ isOpen, item: given = null, bulk = null, cal
       mode,
       unit: fields.unit,
       minDuration: wholeSteps(fields.minDuration, fields.unit),
+      fixedDuration: mode === "time" && fields.fixedDuration,
       priceUnit: inquiry ? fields.inquiryUnit : fields.priceUnit,
       cancel,
       deposit,
@@ -2305,18 +2309,23 @@ export default function ItemModal({ isOpen, item: given = null, bulk = null, cal
                       turned a step at a time, and brought onto whole steps
                       once the field is left. */}
                   <div className={styles.dayRule}>
-                    <span className={styles.everyDay}>{t("item.minDuration")}</span>
+                    <span className={styles.everyDay}>{t(fields.fixedDuration ? "item.fixedDuration" : "item.minDuration")}</span>
                     <MinutesInput
                       value={fields.minDuration}
                       step={fields.unit}
                       max={Math.floor(1440 / fields.unit) * fields.unit}
                       onChange={(value) => set("minDuration", value)}
                       onDone={(value) => set("minDuration", wholeSteps(value, fields.unit))}
-                      label={t("item.minDuration")}
+                      label={t(fields.fixedDuration ? "item.fixedDuration" : "item.minDuration")}
                       suffix={t("item.unitMinutes", { count: "" }).trim()}
                     />
+                    {/* Whether a booking is one length and no other: ticked,
+                        the shortest stretch before it is the only one. */}
+                    <Checkbox className={styles.everyDay} checked={fields.fixedDuration} onChange={(on) => set("fixedDuration", on)}>
+                      {t("item.fixedDurationCheck")}
+                    </Checkbox>
                   </div>
-                  <span className={styles.hint}>{t("item.minDurationHint")}</span>
+                  <span className={styles.hint}>{t(fields.fixedDuration ? "item.fixedDurationHint" : "item.minDurationHint")}</span>
                   {/* Under the step, what one step costs: worked out from the
                       default price above. */}
                   {charged && (

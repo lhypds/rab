@@ -157,6 +157,9 @@
     "requestsNone": "No requests here yet"
   },
   "item": {
+    "fixedDurationCheck": "Fixed booking length",
+    "fixedDuration": "Booking length",
+    "fixedDurationHint": "Every booking is exactly this long: a whole number of steps.",
     "minDurationHint": "The shortest one booking can be: a whole number of steps.",
     "minDuration": "Minimum booking",
     "region": "Area where it can be used",
@@ -415,6 +418,7 @@
   },
   "calendar": {
     "minDuration": "at least {{duration}}",
+    "fixedDuration": "exactly {{duration}}",
     "title": "Availability",
     "spotTitle": "Opening hours",
     "perDay": "price per day",
@@ -446,6 +450,7 @@
   },
   "booking": {
     "tooShort": "Book at least {{duration}}",
+    "fixedLength": "Book exactly {{duration}}",
     "cancelPolicy": "Cancellation policy",
     "pickupTime": "Start time",
     "returnTime": "End time",

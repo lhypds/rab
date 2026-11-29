@@ -1093,6 +1093,8 @@ function servedItem(item) {
     // The shortest stretch one booking may be, in minutes: one unit where
     // the item says none.
     minDuration: item.minDuration ?? item.unit ?? 30,
+    // Whether a booking is that long and no longer.
+    fixedDuration: item.fixedDuration === true,
     // The stretch of the clock a price is for, in minutes: the booking unit
     // where the item says none.
     priceUnit: item.priceUnit ?? item.unit ?? 30,
@@ -1345,6 +1347,7 @@ function itemFields(item) {
     hours: item.hours ?? [],
     unit: item.unit ?? 30,
     minDuration: item.minDuration ?? item.unit ?? 30,
+    fixedDuration: item.fixedDuration === true,
     priceUnit: item.priceUnit ?? item.unit ?? 30,
     cancel: item.cancel ?? { mode: "any" },
     deposit: item.deposit ?? null,

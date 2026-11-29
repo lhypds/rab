@@ -594,6 +594,11 @@ div.zoomSheet {
   font-weight: 400;
 }
 
+/* The line that says to pick a day first, before there is one: in ink. */
+.prompt {
+  color: var(--ink);
+}
+
 /* What the owner and the admin do with it, at the foot of the card: ruled
    off from what is above it like the calendar is. */
 /* Every button of it in one run from left to right, wrapping only where the

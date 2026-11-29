@@ -79,7 +79,9 @@ const dayHour = (unit) => Math.max(40, (20 * 60) / unit);
 // `unit` is how long one of the cells is, in minutes, and `least` the
 // shortest stretch that can be picked: a press picks that much from the cell
 // pressed, and a drag never comes to less.
-export function DayTimes({ cells, value = null, onChange, today = false, unit = STEP, least = unit }) {
+// With `fixed` that stretch is the only one there is: a press puts it where
+// the pointer is, a press on it lets go of it, and a drag moves it.
+export function DayTimes({ cells, value = null, onChange, today = false, unit = STEP, least = unit, fixed = false }) {
   const DAY_HOUR = dayHour(unit);
   const { t } = useTranslation();
   const clock = useClock(today);
@@ -158,6 +160,13 @@ export function DayTimes({ cells, value = null, onChange, today = false, unit = 
   function press(cell, at = null) {
     const index = cells.indexOf(cell);
     const brush = at === null ? (shortest(index, 1) ?? shortest(index, -1)) : around(index, at);
+    // One length only: a press on the stretch picked lets go of it, and one
+    // anywhere else moves it there.
+    if (fixed) {
+      if (value && cell.start >= value.start && cell.start < value.end) return onChange(null);
+      if (brush) onChange(brush);
+      return;
+    }
     const inside = brush
       ? value && brush.start >= value.start && brush.end <= value.end
       : value && cell.start >= value.start && cell.start < value.end;
@@ -224,7 +233,11 @@ export function DayTimes({ cells, value = null, onChange, today = false, unit = 
     // Until the pointer leaves the piece it went down on, it is a press.
     if (!drag.moved && at >= minutesOf(cells[drag.anchor].start) && at < minutesOf(cells[drag.anchor].end)) return;
     drag.moved = true;
-    const next = paint(drag.brush, index, at);
+    // One length only, the drag carries the stretch along with it: it stays
+    // where it last had room, over hours that cannot be had.
+    const next = fixed
+      ? ((index !== -1 && !shut(cells[index]) ? around(index, at) : null) ?? value ?? drag.brush)
+      : paint(drag.brush, index, at);
     if (!value || next.start !== value.start || next.end !== value.end) onChange(next);
   }
 

@@ -120,7 +120,7 @@ const { MAX_IMAGE_BYTES, imageFile, isStoredName, keepImages, keepRequestImages,
   "./images.js"
 );
 const { mailConfigured, sendMail } = await import("./mail.js");
-const { MODES, roundPrice, readMinDuration, tooShort, dayBands, dayPrice, listPrice, openByRule, parseHours, parseRates, readDayList, readCancel, readContacts, readDeposit, readDayHours, readInquiryUnit, readOpenDays, readPriceUnit, readUnit, timeQuote, timeUnpriced } = await import("./rates.js");
+const { MODES, roundPrice, readMinDuration, tooShort, wrongLength, dayBands, dayPrice, listPrice, openByRule, parseHours, parseRates, readDayList, readCancel, readContacts, readDeposit, readDayHours, readInquiryUnit, readOpenDays, readPriceUnit, readUnit, timeQuote, timeUnpriced } = await import("./rates.js");
 const { lookupRegion } = await import("./region.js");
 const { readPublicZip } = await import("./upload.js");
 const { DESCRIBE_PHOTOS_MAX, OpenAI, canDescribe, classifyListing, describeImage, describeObject, describeRequest, guide, GUIDE_ROUNDS } = await import("./describe.js");
@@ -1011,6 +1011,8 @@ function parseItem(body, { regionOptional = false, sharedMayBeOff = false } = {}
       unit: readUnit(body?.unit),
       // The shortest stretch one booking may be: a whole number of that unit.
       minDuration: readMinDuration(body?.minDuration, readUnit(body?.unit)),
+      // Whether a booking is exactly that long, rather than that long at least.
+      fixedDuration: mode === "time" && body?.fixedDuration === true,
       // And the stretch of the clock its prices are for.
       // Booked by asking, that may be a whole day as well.
       priceUnit: mode === "inquiry" ? readInquiryUnit(body?.priceUnit) : readPriceUnit(body),
@@ -1633,6 +1635,9 @@ app.post("/api/items/:id/bookings", requireSession, (req, res) => {
     }
     if (tooShort(item, from, until)) {
       return res.status(400).json({ error: "Book a longer stretch", code: "TIME_TOO_SHORT" });
+    }
+    if (wrongLength(item, from, until)) {
+      return res.status(400).json({ error: "Book exactly the stretch it is booked for", code: "TIME_NOT_FIXED" });
     }
     // An item that says no price has hours that cost nothing that is known.
     // — and so has one with no default price, at hours with none of their own.

@@ -154,6 +154,9 @@
     "requestsNone": "这里还没有需求"
   },
   "item": {
+    "fixedDurationCheck": "预约时长固定",
+    "fixedDuration": "固定预约时长",
+    "fixedDurationHint": "每次预约都是这么长，不能更长也不能更短，是可用时间步长的整数倍。",
     "minDurationHint": "一次预约至少要这么长，是可用时间步长的整数倍。",
     "minDuration": "最短预约时长",
     "region": "可提供使用的地区",
@@ -410,6 +413,7 @@
   },
   "calendar": {
     "minDuration": "最短 {{duration}}",
+    "fixedDuration": "固定 {{duration}}",
     "title": "可利用时间",
     "spotTitle": "营业时间",
     "perDay": "每天价格",
@@ -438,6 +442,7 @@
   },
   "booking": {
     "tooShort": "至少需要预约 {{duration}}",
+    "fixedLength": "只能预约 {{duration}}",
     "cancelPolicy": "取消政策",
     "pickupTime": "开始时间",
     "returnTime": "结束时间",

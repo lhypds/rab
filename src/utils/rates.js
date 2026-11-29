@@ -116,6 +116,11 @@ export function minDurationOf(item) {
   return Number.isFinite(asked) && asked > unit ? Math.ceil(asked / unit) * unit : unit;
 }
 
+// Whether a booking is exactly that long, rather than that long at least.
+export function fixedDurationOf(item) {
+  return item?.fixedDuration === true;
+}
+
 // The stretch of the clock a price is for, in minutes — "an hour", "ten
 // minutes" — said apart from the unit it is booked in. An item that says none
 // is priced by its booking unit; one not made yet, by the hour.

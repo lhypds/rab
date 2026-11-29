@@ -154,6 +154,9 @@
     "requestsNone": "ここにはまだ募集がありません"
   },
   "item": {
+    "fixedDurationCheck": "予約時間を固定する",
+    "fixedDuration": "固定予約時間",
+    "fixedDurationHint": "1回の予約は必ずこの長さになります。予約の刻みの整数倍です。",
     "minDurationHint": "1回の予約の最短の長さで、予約の刻みの整数倍です。",
     "minDuration": "最短予約時間",
     "region": "利用できるエリア",
@@ -410,6 +413,7 @@
   },
   "calendar": {
     "minDuration": "最短 {{duration}}",
+    "fixedDuration": "{{duration}}固定",
     "title": "空き状況",
     "spotTitle": "営業時間",
     "perDay": "1日の料金",
@@ -438,6 +442,7 @@
   },
   "booking": {
     "tooShort": "{{duration}}以上予約してください",
+    "fixedLength": "{{duration}}ちょうどで予約してください",
     "cancelPolicy": "キャンセルポリシー",
     "pickupTime": "開始時刻",
     "returnTime": "終了時刻",

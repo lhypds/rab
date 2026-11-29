@@ -338,6 +338,12 @@ export function tooShort(item, start, end) {
   return minutes(end) - minutes(start) < readMinDuration(item.minDuration, readUnit(item.unit));
 }
 
+// Whether the stretch asked for is not the one length an item with a fixed
+// booking length is booked for.
+export function wrongLength(item, start, end) {
+  return item.fixedDuration === true && minutes(end) - minutes(start) !== readMinDuration(item.minDuration, readUnit(item.unit));
+}
+
 // Whether any piece of a stretch of one day has no price said: an item with
 // no default price, asked for at hours that have none of their own.
 export function timeUnpriced(item, day, start, end) {
