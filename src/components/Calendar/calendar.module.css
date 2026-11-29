@@ -210,14 +210,45 @@
   color: var(--muted);
 }
 
+/* What a booking is ruled in: a grey lighter than the grey words are in where
+   only part of the day is taken, and ink once all of it is. */
+.partly {
+  --booked: #b4b4b4;
+}
+
+.taken,
+.partly.full {
+  --booked: var(--ink);
+}
+
 /* Taken by somebody: ruled across, the way a day is crossed off. The number and
    the word stand on paper so the lines run behind them rather than through. */
 .taken {
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 6px);
+  background-image: repeating-linear-gradient(135deg, var(--booked) 0 1px, transparent 1px 6px);
   color: var(--ink);
 }
 
+/* Taken in part: the same ruling, from the foot of the square up as far as the
+   share of the day's hours that is taken (`--taken`) — a day half taken is
+   ruled halfway up — with a rule along the top of it, in the same grey, to
+   say where the taken part ends. */
+.partly {
+  background-image:
+    linear-gradient(var(--booked), var(--booked)),
+    repeating-linear-gradient(135deg, var(--booked) 0 1px, transparent 1px 6px);
+  background-repeat: no-repeat;
+  background-position:
+    left 0 bottom var(--taken, 0%),
+    left bottom;
+  background-size:
+    100% 1px,
+    100% var(--taken, 0%);
+}
+
+/* (A day taken in part has no paper under its number: the ruling is light
+   enough to read over, and the square's own ground — grey under the pointer,
+   ink once picked — then shows the whole way across.) */
 .taken .number,
 .taken .note {
   padding: 1px 2px;
@@ -236,7 +267,8 @@
    was before it was picked — which only the owner's calendar can ask of it. */
 .chosen,
 .chosen.closed,
-.chosen.taken {
+.chosen.taken,
+.chosen.partly {
   background: var(--ink);
   background-image: none;
   color: var(--paper);

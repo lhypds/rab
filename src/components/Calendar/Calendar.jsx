@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { addDays, addMonths, daysBetween, formatMonth, monthGrid, monthOf, today, weekdayNames } from "../../utils/days.js";
 import { compactPrice, wholePrice } from "../../utils/format.js";
-import { cellsOn, dayBands, dayPrice, openByRule, priceUnitOf, slotsClash } from "../../utils/rates.js";
+import { cellsOn, dayBands, dayPrice, minutesOf, openByRule, priceUnitOf, slotsClash } from "../../utils/rates.js";
 import styles from "./calendar.module.css";
 
 // What is known about every day the calendar reaches, worked out once from the
@@ -60,10 +60,18 @@ export function reading(item, states, calendar, day) {
   if (item.mode === "time") {
     const slots = slotStates(item, states, day);
     const free = slots.filter((slot) => !slot.taken);
+    // Today, the hours that have begun can no longer be had (see TimeTable):
+    // the share taken is of the ones still to come.
+    const clock = new Date();
+    const minutes = clock.getHours() * 60 + clock.getMinutes();
+    const left = day === today() ? slots.filter((slot) => minutesOf(slot.start) >= minutes) : slots;
     return {
       outside,
       closed: Boolean(state.closed) || slots.length === 0,
       taken: slots.length > 0 && free.length === 0,
+      // How much of the day is somebody's already, where only some of it is:
+      // the share taken of the hours that can still be asked for, from 0 to 1.
+      share: left.length > 0 ? left.filter((slot) => slot.taken).length / left.length : 0,
       pending: slots.some((slot) => slot.pending && !slot.taken),
       // What the hours still to be had cost: the least of them, and the most
       // where they do not all cost the same.
@@ -301,8 +309,15 @@ export default function Calendar({
           const pencil = Boolean(onOpen) && !state.outside && !state.closed;
           const inert = !pressable(day, state);
           const still = inert && pencil;
+          // Some of its hours taken and some still to be had: ruled across
+          // from the foot of the square up, as far as the share taken.
+          const partly = !state.outside && !state.closed && !state.taken && state.share > 0;
           const classes = [
             styles.day,
+            partly && styles.partly,
+            // Every hour still to be had today is taken: in ink, as a day
+            // wholly taken is.
+            partly && state.share >= 1 && styles.full,
             still && styles.still,
             state.outside && styles.outside,
             !state.outside && state.closed && styles.closed,
@@ -327,6 +342,7 @@ export default function Calendar({
               type="button"
               className={classes.filter(Boolean).join(" ")}
               data-day={day}
+              style={partly ? { "--taken": `${Math.round(state.share * 100)}%` } : undefined}
               onPointerDown={(event) => dragStart(event, day)}
               // A click at the end of a drag is the drag letting go, not a press.
               onClick={() => {

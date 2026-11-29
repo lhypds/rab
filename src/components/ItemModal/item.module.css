@@ -929,3 +929,92 @@ div.sheet .form {
   border-left: 1px dashed var(--muted);
   pointer-events: none;
 }
+
+/* Several items changed at once: the form's parts named down the left, and at
+   the right the one pressed. As tall as the longest of the short parts, so
+   the sheet does not jump as one is turned to from another. */
+/* The sheet itself is narrower than an item's own form: one part at a time
+   needs no more than one of that form's two columns. */
+div.bulkSheet {
+  max-width: 720px;
+}
+
+.bulk {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  min-height: 320px;
+}
+
+.bulkNav {
+  flex: none;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ink);
+}
+
+/* One part: its tick, then its name, which fills the rest of the row. The
+   one on show is ink, as the one picked down the left of a page is. */
+.bulkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bulkName {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 8px 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--sans);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bulkOn {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+/* The part on show. The form's four blocks are all here, each empty but for
+   what belongs to that part: a block with nothing in it takes no room. */
+.bulkPane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bulkPane > .column:not(:has(:global(.field))) {
+  display: none;
+}
+
+.bulkPane > .column:has(:global(.field)) ~ .column:has(:global(.field)) {
+  margin-top: 14px;
+}
+
+@media (max-width: 699px) {
+  .bulk {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  .bulkNav {
+    width: auto;
+  }
+}
+
+/* What the ticks are for, said where a part would be: level with the first. */
+.bulkPane > p {
+  margin: 0;
+}

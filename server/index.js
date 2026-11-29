@@ -638,6 +638,8 @@ function spotSummary(spot, viewer) {
   return {
     ...publicItem(spot),
     count: items.length,
+    // Which they are, for a list of items narrowed to the ones on it.
+    itemIds: items.map((item) => item.id),
     // How many of them are out for anybody to see.
     published: items.filter((item) => item.active).length,
     // Its row wears its own first photograph, or else its first item's.

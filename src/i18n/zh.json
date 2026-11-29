@@ -478,9 +478,17 @@
     "noneShown": "这里没有项目。",
     "items": "项目",
     "wanted": "需求",
+    "pick": "多选",
     "picked": "已选 {{count}} 个",
     "deletePickedConfirm": "删除选中的 {{count}} 个项目？",
-    "deletedPicked": "已删除 {{count}} 个项目"
+    "deletedPicked": "已删除 {{count}} 个项目",
+    "editPicked": "编辑多个项目",
+    "editPickedTitle": "编辑 {{count}} 个项目",
+    "editPickedHint": "在左侧点选要修改的部分，在这里编辑。只有打勾的部分会应用到所选的 {{count}} 个项目，其余保持不变。",
+    "editTerms": "预约、价格与出售",
+    "applyPicked": "应用到 {{count}} 个项目",
+    "editedPicked": "已修改 {{count}} 个项目",
+    "editFailed": "已修改 {{done}}/{{count}} 个后出错：{{error}}"
   },
   "user": {
     "missing": "没有这个用户。",
@@ -677,6 +685,7 @@
     "sent": "报告已发送"
   },
   "spot": {
+    "all": "全部据点",
     "title": "据点",
     "one": "据点",
     "edit": "编辑据点",

@@ -487,11 +487,22 @@
     "noneShown": "Nothing here.",
     "items": "Items",
     "wanted": "Requests",
+    "pick": "Select several",
     "picked": "{{count}} selected",
     "deletePickedConfirm_one": "Delete this item?",
     "deletePickedConfirm_other": "Delete these {{count}} items?",
     "deletedPicked_one": "Item deleted",
-    "deletedPicked_other": "{{count}} items deleted"
+    "deletedPicked_other": "{{count}} items deleted",
+    "editPicked": "Edit items",
+    "editPickedTitle_one": "Edit {{count}} item",
+    "editPickedTitle_other": "Edit {{count}} items",
+    "editPickedHint": "Pick a part on the left to change it here. Only the parts ticked are applied to the {{count}} selected; everything else stays as it is.",
+    "editTerms": "Booking, price and sale",
+    "applyPicked_one": "Apply to {{count}} item",
+    "applyPicked_other": "Apply to {{count}} items",
+    "editedPicked_one": "Item updated",
+    "editedPicked_other": "{{count}} items updated",
+    "editFailed": "Stopped after {{done}} of {{count}}: {{error}}"
   },
   "user": {
     "missing": "There is nobody by that name.",
@@ -691,6 +702,7 @@
     "sent": "Report sent"
   },
   "spot": {
+    "all": "All spots",
     "title": "Spots",
     "one": "Spot",
     "edit": "Edit spot",

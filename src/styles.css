@@ -1062,18 +1062,13 @@ a {
   -webkit-touch-callout: none;
 }
 
-/* One of the ones picked: ruled in ink, a line as thin as before, on the
-   grey a row takes when pointed at — and a tick in its top left corner, a little in
+/* One of the ones picked: ruled in ink, a line as thin as before, with no
+   grey under it — and a tick in its top left corner, a little in
    from the edges: ink in a small white square ruled in ink. While any is
    picked every one in the list has the square, empty on the ones that are
    not: what a press on them would fill. */
 .item-card-picked .item-card-link {
   border-color: var(--ink);
-  background: var(--soft);
-}
-
-.row-item.row-picked {
-  background: var(--soft);
 }
 
 .picking > .holdable {
@@ -1124,6 +1119,12 @@ a {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--paper);
+}
+
+/* With none picked yet there is nothing for them to act on. */
+.pick-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .primary-button.danger-button {

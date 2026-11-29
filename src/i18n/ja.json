@@ -478,9 +478,17 @@
     "noneShown": "該当するアイテムはありません。",
     "items": "アイテム",
     "wanted": "募集",
+    "pick": "複数選択",
     "picked": "{{count}} 件選択中",
     "deletePickedConfirm": "選択した {{count}} 件のアイテムを削除しますか？",
-    "deletedPicked": "{{count}} 件のアイテムを削除しました"
+    "deletedPicked": "{{count}} 件のアイテムを削除しました",
+    "editPicked": "まとめて編集",
+    "editPickedTitle": "{{count}} 件のアイテムを編集",
+    "editPickedHint": "左から変更する項目を選ぶと、ここで編集できます。チェックした項目だけが選択中の {{count}} 件に適用され、それ以外はそのままです。",
+    "editTerms": "予約・料金・販売",
+    "applyPicked": "{{count}} 件に適用",
+    "editedPicked": "{{count}} 件のアイテムを更新しました",
+    "editFailed": "{{done}}/{{count}} 件を更新したところでエラー：{{error}}"
   },
   "user": {
     "missing": "そのユーザーは見つかりません。",
@@ -677,6 +685,7 @@
     "sent": "報告を送信しました"
   },
   "spot": {
+    "all": "すべてのスポット",
     "title": "スポット",
     "one": "スポット",
     "edit": "スポットを編集",

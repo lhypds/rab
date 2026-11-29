@@ -4,13 +4,15 @@ import SpotList from "../../components/SpotList.jsx";
 import * as api from "../../api.js";
 import { ItemCard } from "../../components/Rows/index.js";
 import { BookingRow, CategoryFilter, CategoryTabs, categoriesOf, Header, ItemRow, MessageModal, useAuth, useCategoryFilter } from "../../components/index.js";
+import ItemModal from "../../components/ItemModal/index.js";
 import ItemPreview from "../../components/ItemPreview/index.js";
 import { useListView } from "../../components/ListView.jsx";
 import RequestModal, { RequestView } from "../../components/RequestModal/index.js";
-import { Modal, Skeleton, showToast, useNavigate, useSearchParams } from "../../ui/index.js";
+import filterStyles from "../../components/CategoryFilter/filter.module.css";
+import { ActionButton, Modal, Select, Skeleton, showToast, useNavigate, useSearchParams } from "../../ui/index.js";
 
 // What the list of your items can be narrowed to: only what is published, on
-// or off, and one category. "All" is none of that: it is pressed while nothing
+// or off, one category, and one of your spots. "All" is none of that: it is pressed while nothing
 // else is, and pressing it lets go of the rest.
 const FILTERS = ["all", "published"];
 
@@ -42,19 +44,28 @@ export default function MinePage() {
   const published = searchParams.get("published") === "1";
   const slugWanted = searchParams.get("category") ?? "";
   const category = categoriesOf(Boolean(user?.adult)).includes(slugWanted) ? slugWanted : "";
+  // The spot whose items are shown, by its id: "" for every one of them. One
+  // the account has no spot by — deleted since, or somebody else's — is none.
+  const spotWanted = searchParams.get("spot") ?? "";
+  const spot = data?.spots?.find((each) => each.id === spotWanted) ?? null;
+  const spotId = data ? (spot?.id ?? "") : spotWanted;
   // The other lists' filters are in the address too, and are left as they are.
-  const show = (slug, onlyPublished) => {
+  const show = (slug, onlyPublished, onSpot) => {
     const query = new URLSearchParams(searchParams);
     if (onlyPublished) query.set("published", "1");
     else query.delete("published");
     if (slug) query.set("category", slug);
     else query.delete("category");
+    if (onSpot) query.set("spot", onSpot);
+    else query.delete("spot");
     navigate(query.size > 0 ? `/mine?${query}` : "/mine", { replace: true, scroll: false });
   };
-  const chooseCategory = (slug) => show(slug, published);
-  // Published is a switch of its own; All lets go of it and the category.
-  const press = (name) => (name === "published" ? show(category, !published) : show("", false));
-  const pressed = (name) => (name === "published" ? published : !published && !category);
+  const chooseCategory = (slug) => show(slug, published, spotId);
+  const chooseSpot = (id) => show(category, published, id);
+  // Published is a switch of its own; All lets go of it, the category and
+  // the spot.
+  const press = (name) => (name === "published" ? show(category, !published, spotId) : show("", false, ""));
+  const pressed = (name) => (name === "published" ? published : !published && !category && !spotId);
 
   const load = useCallback(() => {
     api
@@ -124,7 +135,8 @@ export default function MinePage() {
   // The ones asked about first, by who has waited longest; the rest after
   // them, in the order they came in (a sort keeps that where two are equal).
   const turn = (item) => asked.get(item.id) ?? Number.MAX_SAFE_INTEGER;
-  const fits = (item) => (!published || item.active) && (!category || item.category === category);
+  const onSpot = spot && new Set(spot.itemIds ?? []);
+  const fits = (item) => (!published || item.active) && (!category || item.category === category) && (!onSpot || onSpot.has(item.id));
   const items = (data?.items ?? []).filter(fits).sort((a, b) => turn(a) - turn(b));
 
   // Several of your items picked at once, to be deleted together. A press
@@ -135,8 +147,13 @@ export default function MinePage() {
   const [pickedIds, setPickedIds] = useState([]);
   const anchor = useRef(null);
   const picked = pickedIds.filter((id) => items.some((item) => item.id === id));
-  const picking = picked.length > 0;
+  // Picking can be gone into with none picked yet too, by the button after
+  // the pair that says cards or rows: every press then picks, as after a
+  // press held.
+  const [pickMode, setPickMode] = useState(false);
+  const picking = pickMode || picked.length > 0;
   const unpick = () => {
+    setPickMode(false);
     setPickedIds([]);
     anchor.current = null;
   };
@@ -164,14 +181,17 @@ export default function MinePage() {
   // Escape lets go of them all — unless a sheet is open, which it closes.
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Or changed together: the item form, over every one picked (see ItemModal's
+  // `bulk`). It starts from the first of them.
+  const [editingPicked, setEditingPicked] = useState(false);
   useEffect(() => {
-    if (!picking || deleting || previewId) return undefined;
+    if (!picking || deleting || editingPicked || previewId) return undefined;
     const onKey = (event) => {
       if (event.key === "Escape") unpick();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [picking, deleting, previewId]);
+  }, [picking, deleting, editingPicked, previewId]);
   // Deleted one after another; where one cannot be, the rest are left, and
   // the list is asked for again to say which are still there.
   const deletePicked = async () => {
@@ -239,6 +259,18 @@ export default function MinePage() {
                   <span className="part-head">
                     <h2>{t("mine.items")}</h2>
                     {viewPair}
+                    {/* After the pair: into picking several, and out again. */}
+                    <span className="topbar-view">
+                      <ActionButton tooltip={t("mine.pick")} aria-pressed={picking} onClick={() => (picking ? unpick() : setPickMode(true))}>
+                        <svg viewBox="0 0 24 24">
+                          {/* Several: a ticked box, and the corner of
+                              another behind it. */}
+                          <path d="M3 7h14v14H3z" />
+                          <path d="m6.5 14 3 3 4.5-6" />
+                          <path d="M7 7V3h14v14h-4" />
+                        </svg>
+                      </ActionButton>
+                    </span>
                   </span>
                   {/* With some picked: how many, the way to let go of them,
                       and the button that deletes them — in place of the
@@ -249,7 +281,10 @@ export default function MinePage() {
                       <button type="button" className="pick-button" onClick={unpick}>
                         {t("common.cancel")}
                       </button>
-                      <button type="button" className="pick-button pick-delete" onClick={() => setDeleting(true)}>
+                      <button type="button" className="pick-button" disabled={picked.length === 0} onClick={() => setEditingPicked(true)}>
+                        {t("mine.editPicked")}
+                      </button>
+                      <button type="button" className="pick-button pick-delete" disabled={picked.length === 0} onClick={() => setDeleting(true)}>
                         {t("item.delete")}
                       </button>
                     </span>
@@ -267,12 +302,24 @@ export default function MinePage() {
                     </button>
                   ))}
                   <CategoryFilter value={category} onChange={chooseCategory} />
+                  {/* Which of your spots the items are on: every one of
+                      them, until one is chosen. */}
+                  <div className={filterStyles.row}>
+                    <Select
+                      className={filterStyles.select}
+                      fit
+                      label={t("spot.one")}
+                      value={spotId}
+                      onChange={chooseSpot}
+                      options={[{ value: "", label: t("spot.all") }, ...(data?.spots ?? []).map((each) => ({ value: each.id, label: each.title }))]}
+                    />
+                  </div>
                 </div>
 
                 {!data && !error && <Skeleton rows={4} lines={2} label={t("common.loading")} />}
                 {data &&
                   (items.length === 0 ? (
-                    <p className="empty-state">{t(!category && !published ? "mine.itemsEmpty" : "mine.noneShown")}</p>
+                    <p className="empty-state">{t(!category && !published && !spotId ? "mine.itemsEmpty" : "mine.noneShown")}</p>
                   ) : cards ? (
                     <ul className={picking ? "item-cards picking" : "item-cards"}>
                       {items.map((item) => (
@@ -390,6 +437,26 @@ export default function MinePage() {
           </button>
         </div>
       </Modal>
+      {/* The ones picked, changed together: only the parts of the form that
+          are ticked are written over them. Put away, the list is asked for
+          again — some may have been changed before one could not be. */}
+      {editingPicked && picked.length > 0 && (
+        <ItemModal
+          isOpen
+          item={items.find((item) => item.id === picked[0]) ?? null}
+          bulk={picked}
+          onClose={() => {
+            setEditingPicked(false);
+            load();
+          }}
+          onSaved={(count) => {
+            setEditingPicked(false);
+            unpick();
+            showToast(t("mine.editedPicked", { count }), 1800);
+            load();
+          }}
+        />
+      )}
       {/* An item or a spot opened from its row, on a sheet over the list.
           Whatever was done to it there — changed, published, deleted, let go
           of — the lists are asked for again once the sheet is put away. */}

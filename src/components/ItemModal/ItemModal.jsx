@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../api.js";
-import { ActionButton, Modal, Select, TextArea, showToast } from "../../ui/index.js";
+import { ActionButton, Checkbox, Modal, Select, TextArea, showToast } from "../../ui/index.js";
 import { addDays, daysBetween, formatDay, formatRange, today, weekdayNames } from "../../utils/days.js";
 import { CURRENCIES, compactPrice, currencyDigits, durationName, forSale, formatPrice, isGift, currencySymbol, defaultCurrency, formatCoords, roundPrice, unitName, wholePrice } from "../../utils/format.js";
 import { uploadPhoto } from "../../utils/image.js";
@@ -72,6 +72,40 @@ const newRule = (fields) => ({ id: `r${++ruleSeed}`, price: "", days: [], dates:
 // kept (see server/rates.js) — and a rule that is neither, from when rules
 // were written freely or a stretch of hours could be priced, is kept as it is
 // (`extraRates`) rather than lost.
+
+// Several items changed at once (see `bulk`): the form's parts, each ticked to
+// be applied or left alone, and what each one sends of an item. Nothing that
+// is one item's alone — its name, its photographs — is among them. The dates
+// are: what the calendar and the week's timetable say here is every one's.
+const BULK_KEYS = {
+  kind: ["service"],
+  category: ["category"],
+  region: ["region", "moreRegions"],
+  location: ["latitude", "longitude", "place"],
+  terms: ["rentable", "mode", "unit", "minDuration", "priceUnit", "rates", "hours", "hoursOff", "openDays", "dayHours", "currency", "deposit", "salePrice", "forSale", "gift", "closed", "opened"],
+  cancel: ["cancel"],
+  contacts: ["contacts", "followContacts"],
+};
+
+// The item such a form starts from — the first of the ones picked — without
+// what it says of single dates: a date's own price, hours painted for a date.
+// Those start empty, and are whatever is set on the calendar and timetable.
+function forMany(item) {
+  return {
+    ...item,
+    rates: (item.rates ?? []).slice(0, 1),
+    hours: (item.hours ?? []).filter((range) => !range.dates),
+    hoursOff: [],
+  };
+}
+
+// One part of the form. Of one item it is only what is in it. Of several
+// (`ctl`), the parts are named down the left of the sheet, and only the one
+// pressed there is shown: this one, where it is that one.
+function Part({ ctl, group, children }) {
+  if (!ctl) return children;
+  return ctl.active === group ? children : null;
+}
 
 function startingPricing(item, calendar) {
   const rates = item?.rates ?? [];
@@ -771,8 +805,21 @@ function moved(list, index, by) {
   return next;
 }
 
-export default function ItemModal({ isOpen, item = null, calendar = null, onClose, onSaved }) {
+// `bulk`: the ids of several items changed at once, `item` being the first of
+// them, which the form starts from. Each part is then ticked to be applied,
+// and saving writes the parts ticked — and nothing else — over every one.
+export default function ItemModal({ isOpen, item: given = null, bulk = null, calendar = null, onClose, onSaved }) {
   const { t, i18n } = useTranslation();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const item = useMemo(() => (bulk && given ? forMany(given) : given), [given, Boolean(bulk)]);
+  // The parts ticked, where several are changed at once, and the one of them
+  // shown at the right of the sheet. The two are apart: pressing a part's
+  // name shows it, and its tick alone says whether it is applied.
+  const [applied, setApplied] = useState([]);
+  const [active, setActive] = useState(null);
+  const tick = (group, on) =>
+    setApplied((current) => (on ? [...current.filter((each) => each !== group), group] : current.filter((each) => each !== group)));
+  const ctl = bulk ? { active } : null;
   const { user } = useAuth();
   const lang = i18n.language;
   const [fields, setFields] = useState(() => startingFields(item, calendar, lang));
@@ -846,6 +893,8 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
     if (!isOpen) return;
     const initial = startingFields(item, calendar, lang);
     setSpotChoices([]);
+    setApplied([]);
+    setActive(null);
     setFields(initial);
     currencyPicked.current = false;
     setError("");
@@ -1290,21 +1339,27 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
   }
 
   function fault() {
-    const first = itemFault();
-    if (first) return first;
+    // Of several, only the parts ticked are held to account.
+    const on = (group) => !bulk || applied.includes(group);
+    if (bulk) {
+      if (on("region") && !fields.region) return t("item.regionRequired");
+    } else {
+      const first = itemFault();
+      if (first) return first;
+    }
     // It need be offered neither way — not for temporary use, not for sale:
     // it is then only written down, and says no way to reach anybody.
-    if (byTime && hourRules.some((rule) => !timed(rule) || rule.start >= rule.end)) return t("item.ruleTimesWrong");
-    if (byDay && dayRules.some((rule) => (rule.start || rule.end) && !(rule.start && rule.end && rule.start < rule.end))) {
+    if (on("terms") && byTime && hourRules.some((rule) => !timed(rule) || rule.start >= rule.end)) return t("item.ruleTimesWrong");
+    if (on("terms") && byDay && dayRules.some((rule) => (rule.start || rule.end) && !(rule.start && rule.end && rule.start < rule.end))) {
       return t("item.dayHoursWrong");
     }
-    if (byTime && hours.length === 0) return t("item.hoursRequired");
+    if (on("terms") && byTime && hours.length === 0) return t("item.hoursRequired");
     // Booked by asking, the first way to reach the owner has to be written.
-    if (inquiry && (rentable || saleOn || giftOn) && !following && contacts.length === 0) return t("item.contactRequired");
+    if (on("contacts") && inquiry && (rentable || saleOn || giftOn) && !following && contacts.length === 0) return t("item.contactRequired");
     // A deposit asked for has to say how much.
-    if (charged && rentable && fields.depositOn && deposit === null) return t("item.depositRequired");
+    if (on("terms") && charged && rentable && fields.depositOn && deposit === null) return t("item.depositRequired");
     // And one for sale, for how much.
-    if (saleOn && salePrice === null) return t("item.saleRequired");
+    if (on("terms") && saleOn && salePrice === null) return t("item.saleRequired");
     return "";
   }
 
@@ -1361,6 +1416,34 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
       closed,
       opened,
     };
+    const said = (requestError) =>
+      requestError.code === "REGION_REQUIRED"
+        ? t("item.regionRequired")
+        : requestError.code === "OFFER_REQUIRED"
+          ? t("item.offerRequired")
+          : requestError.code === "HOURS_REQUIRED"
+            ? t("item.hoursRequired")
+            : requestError.code === "CONTACT_REQUIRED"
+              ? t("item.contactRequired")
+              : requestError.message;
+    // Several at once: the parts ticked, written over each one after another.
+    // Where one cannot be, the rest are left, and the form says how far it got.
+    if (bulk) {
+      const patch = Object.fromEntries(applied.flatMap((group) => BULK_KEYS[group]).map((key) => [key, body[key]]));
+      let done = 0;
+      try {
+        for (const id of bulk) {
+          await api.updateItem(id, patch);
+          done += 1;
+        }
+        onSaved?.(done);
+      } catch (requestError) {
+        setError(t("mine.editFailed", { done, count: bulk.length, error: said(requestError) }));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     try {
       const data = editing ? await api.updateItem(item.id, body) : await api.createItem(body);
       // A price a date was given on the item's page, from when that could be
@@ -1373,17 +1456,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
       if (editing && stale.length > 0) await api.setDays(item.id, { days: stale, available: true, price: null });
       onSaved?.(data.item, data.spot);
     } catch (requestError) {
-      setError(
-        requestError.code === "REGION_REQUIRED"
-          ? t("item.regionRequired")
-          : requestError.code === "OFFER_REQUIRED"
-            ? t("item.offerRequired")
-          : requestError.code === "HOURS_REQUIRED"
-            ? t("item.hoursRequired")
-            : requestError.code === "CONTACT_REQUIRED"
-              ? t("item.contactRequired")
-              : requestError.message,
-      );
+      setError(said(requestError));
     } finally {
       setSaving(false);
     }
@@ -1551,6 +1624,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               {/* Whether it is a thing or a service, over the pages it goes
                   on: the words the rest of the form asks with follow it. */}
               {!fields.spot && (
+                <Part ctl={ctl} group="kind">
                 <div className="field">
                   {/* The label, and the pair on the same line after it: two
                       buttons side by side with no gap, as the item and spot
@@ -1579,6 +1653,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     </span>
                   </div>
                 </div>
+                </Part>
               )}
               {/* And for an item, which pages it goes on. */}
               {!editing && !fields.spot && (
@@ -1586,6 +1661,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               )}
               {/* Then the photographs: they are what is taken before anything
                   is written. */}
+              {!bulk && (<>
               <div className="field">
                 <span className="field-label">
                   {t("item.photos")}
@@ -1674,11 +1750,13 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 </button>
                 <span className={styles.hint}>{t("item.generateHint")}</span>
               </div>
+              </>)}
 
               {/* What the brain fills in — the name, what it is, the category
                   and the description — in a dashed frame the line from its button
                   runs to. What it leaves alone comes after the frame. */}
-              <div className={styles.aiFrame}>
+              <div className={bulk ? styles.column : styles.aiFrame}>
+                {!bulk && (<>
                 <label className="field">
                   <span className="field-label">{t("item.title")}</span>
                   <input
@@ -1701,10 +1779,12 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   <input className="text-input" value={fields.what} onChange={(event) => set("what", event.target.value)} maxLength={WHAT_MAX} />
                   <span className={styles.hint}>{t("item.whatHint")}</span>
                 </label>
+                </>)}
 
                 {/* Under them, its category — and beside it the button that
                     has it chosen from what is written above and the main
                     photo, as Recognize does from the photo alone. */}
+                <Part ctl={ctl} group="category">
                 <div className="field">
                   <span className="field-label">{t("item.category")}</span>
                   <div className={styles.categoryRow}>
@@ -1719,7 +1799,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                       emptyLabel={t("item.categoryNoMatch")}
                     />
                     {/* The brain, as liveboard's Generate button draws it. */}
-                    <ActionButton
+                    {!bulk && <ActionButton
                       tooltip={t("item.classify")}
                       tooltipRight
                       onClick={classify}
@@ -1737,14 +1817,15 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                         <path d="M6 18a4 4 0 0 1-1.967-.516" />
                         <path d="M19.967 17.484A4 4 0 0 1 18 18" />
                       </svg>
-                    </ActionButton>
+                    </ActionButton>}
                   </div>
                   {/* An item is in one category; a page may hold items of
                       several, and so may be left in none. */}
                   {fields.spot && <span className={styles.hint}>{t("item.categorySpotHint")}</span>}
                 </div>
+                </Part>
 
-                <label className="field">
+                {!bulk && <label className="field">
                   <span className="field-label">
                     {t("item.description")}
                     <span className="field-count">
@@ -1760,7 +1841,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     rows={5}
                     minHeight={110}
                   />
-                </label>
+                </label>}
               </div>
 
             </div>
@@ -1772,7 +1853,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               {/* Its own pages somewhere else, where it has any: shown on
                   its page over how its owner is reached. One line each, more
                   added with the button under them. */}
-              <div className="field">
+              {!bulk && <div className="field">
                 <span className="field-label">{t("item.links")}</span>
                 {fields.links.map((link, index) => (
                   <div key={index} className={styles.linkRow}>
@@ -1837,12 +1918,13 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     {t("item.linkAdd")}
                   </button>
                 )}
-              </div>
+              </div>}
 
               {/* The area it is offered in, which every item has to say: it is
                   what lists it for the people looking there, pin or no pin.
                   Filled in with the town the item is in; changing it, or
                   starting to, makes it the reader's own choice. */}
+              <Part ctl={ctl} group="region">
               <div className="field">
                 <span className="field-label">{t(worded("item.region"))}</span>
                 <AreaField
@@ -1893,10 +1975,12 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 )}
                 <span className={styles.hint}>{t("item.regionHint")}</span>
               </div>
+              </Part>
 
               {/* Where it is: a pin on a map, or one of the places — the
                   account's own for its own item; for somebody else's, the
                   public ones. */}
+              <Part ctl={ctl} group="location">
               <LocationField
                 key={opening}
                 value={fields}
@@ -1918,6 +2002,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 }
                 onError={setError}
               />
+              </Part>
             </div>
   );
 
@@ -1925,6 +2010,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
   // its prices and its dates —
   const termsLeft = (
             <div className={styles.column}>
+              <Part ctl={ctl} group="terms">
               {/* First of all, whether it is lent out — for temporary use — at
                   all: only then is there a way to book it, a price for it
                   and days it can be had, which is everything from here on. */}
@@ -2245,6 +2331,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               {/* The dates stand here, under the price, however it is
                   booked; by the time the column beside is the hours'. */}
               {(byDay || byTime) && datesField}
+              </Part>
             </div>
   );
 
@@ -2258,6 +2345,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   the week turned to with the arrows over it, where a date can
                   be painted to have hours of its own. */}
               {byTime && (
+                <Part ctl={ctl} group="terms">
                 <div className="field">
                   {/* First the usual hours: these hours, on these days of the
                       week, and what they cost where that is not the base
@@ -2413,13 +2501,15 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   />
                   <span className={styles.hint}>{t("item.hoursHint")}</span>
                 </div>
+                </Part>
               )}
 
               {/* The rule for calling a booking off, once the owner has said
                   yes to it: any time, never, or until so many days before it
                   starts — and for the last, how many. */}
               {/* A page is not booked itself: it has no such rule. */}
-              {!inquiry && !fields.spot && (
+              {(bulk || !inquiry) && !fields.spot && (
+              <Part ctl={ctl} group="cancel">
               <div className="field">
                 <span className="field-label">{t("item.cancelRule")}</span>
                 <div className="tabs" role="group" aria-label={t("item.cancelRule")}>
@@ -2457,6 +2547,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 )}
                 <span className={styles.hint}>{cancelLine(cancel, t)}</span>
               </div>
+              </Part>
               )}
 
               {/* After the rule for calling off, whether it is for sale as well —
@@ -2464,6 +2555,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   which the two sides settle themselves, as they do a
                   deposit. */}
               {priced && (
+              <Part ctl={ctl} group="terms">
               <div className="field">
                 <span className="field-label">{t(worded("item.sale"))}</span>
                 <div className={styles.modeRow}>
@@ -2519,6 +2611,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   </div>
                 )}
               </div>
+              </Part>
               )}
               {/* How the owner is reached, whichever way it is booked: the
                   first way, the second, the third and so on, each a kind — a
@@ -2532,6 +2625,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   the way the account is: ticked, the account's own contacts
                   are shown — as they are on its sheet, to be changed there —
                   and the item writes none of its own. */}
+              <Part ctl={ctl} group="contacts">
               {!fields.shared && (
                 <FollowContacts
                   checked={fields.followContacts}
@@ -2562,6 +2656,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   <span className={styles.hint}>{t("item.contactHint")}</span>
                 </ContactFields>
               )}
+              </Part>
             </div>
   );
 
@@ -2569,18 +2664,18 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
     <>
       <Modal
         isOpen={isOpen}
-        title={!editing ? t("item.newTitle") : t(item.spot ? "spot.edit" : "item.editTitle")}
+        title={bulk ? t("mine.editPickedTitle", { count: bulk.length }) : !editing ? t("item.newTitle") : t(item.spot ? "spot.edit" : "item.editTitle")}
         // Withheld while something is on its way up, so a stray Escape does
         // not drop a form with a photograph half sent.
         onClose={busy ? undefined : onClose}
         large
         // The sheet lays its form out to its full height (see .sheet), so the
         // buttons at its foot are at the sheet's foot.
-        className={styles.sheet}
+        className={bulk ? `${styles.sheet} ${styles.bulkSheet}` : styles.sheet}
         // Of an item there is already: the arrow that asks for it again, to
         // the left of the cross.
         header={
-          editing ? (
+          editing && !bulk ? (
             <button
               type="button"
               className={styles.refresh}
@@ -2601,6 +2696,38 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
         }
       >
         <form className={styles.form} onSubmit={save} autoComplete="off" data-save>
+          {bulk ? (
+            // Of several: the parts down the left, each a tick and its name,
+            // and at the right the one pressed — or, until one is, what the
+            // ticks are for.
+            <div className={styles.bulk}>
+              <nav className={styles.bulkNav}>
+                {[
+                  ["kind", t("item.kind")],
+                  ["category", t("item.category")],
+                  ["region", t(worded("item.region"))],
+                  ["location", t("item.location")],
+                  ["terms", t("mine.editTerms")],
+                  ["cancel", t("item.cancelRule")],
+                  ["contacts", t("item.contact")],
+                ].map(([group, label]) => (
+                  <div key={group} className={active === group ? `${styles.bulkRow} ${styles.bulkOn}` : styles.bulkRow}>
+                    <Checkbox checked={applied.includes(group)} onChange={(on) => tick(group, on)} title={label} />
+                    <button type="button" className={styles.bulkName} aria-current={active === group ? "true" : undefined} onClick={() => setActive(group)}>
+                      {label}
+                    </button>
+                  </div>
+                ))}
+              </nav>
+              <div className={styles.bulkPane}>
+                {!active && <p className={styles.hint}>{t("mine.editPickedHint", { count: bulk.length })}</p>}
+                {whatLeft}
+                {whatRight}
+                {termsLeft}
+                {termsRight}
+              </div>
+            </div>
+          ) : (
           <div className={styles.columns}>
             {/* Two sides where there is room: all of what it is down the
                 left, and all of what it costs and when down the right. */}
@@ -2613,6 +2740,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               {termsRight}
             </div>
           </div>
+          )}
 
           <div className="modal-actions">
             {/* What is wrong with the form, said at the foot of the sheet: at
@@ -2623,11 +2751,13 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
             </button>
             {/* The page all of this comes to, before it is anybody's to see:
                 opened as a page of its own, in its own tab. */}
-            <button type="button" className="outline-button" onClick={preview} disabled={uploading > 0}>
-              {t("item.preview")}
-            </button>
-            <button type="submit" className="primary-button" disabled={busy}>
-              {uploading > 0 ? t("item.uploading") : editing ? t("common.save") : t("item.add")}
+            {!bulk && (
+              <button type="button" className="outline-button" onClick={preview} disabled={uploading > 0}>
+                {t("item.preview")}
+              </button>
+            )}
+            <button type="submit" className="primary-button" disabled={busy || (bulk && applied.length === 0)}>
+              {uploading > 0 ? t("item.uploading") : bulk ? t("mine.applyPicked", { count: bulk.length }) : editing ? t("common.save") : t("item.add")}
             </button>
           </div>
         </form>
