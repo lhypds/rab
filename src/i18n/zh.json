@@ -546,8 +546,24 @@
       "travel": "选择地点",
       "account": "打开账户",
       "list": "以列表查看",
-      "map": "在地图上查看"
+      "map": "在地图上查看",
+      "sort": "排序：{{sort}}"
+    },
+    "sorts": {
+      "newest": "最新优先",
+      "oldest": "最早优先",
+      "popular": "人气优先",
+      "name": "A-Z",
+      "nearest": "由近到远",
+      "farthest": "由远到近"
     }
+  },
+  "sort": {
+    "label": "排序",
+    "new": "最新",
+    "popular": "人气",
+    "name": "A-Z",
+    "distance": "距离"
   },
   "search": {
     "placeholder": "搜索...",

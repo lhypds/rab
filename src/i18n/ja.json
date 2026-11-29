@@ -546,8 +546,24 @@
       "travel": "場所を選ぶ",
       "account": "アカウントを開く",
       "list": "リストで見る",
-      "map": "地図で見る"
+      "map": "地図で見る",
+      "sort": "並べ替え：{{sort}}"
+    },
+    "sorts": {
+      "newest": "新しい順",
+      "oldest": "古い順",
+      "popular": "人気順",
+      "name": "A-Z順",
+      "nearest": "近い順",
+      "farthest": "遠い順"
     }
+  },
+  "sort": {
+    "label": "並び順",
+    "new": "新規順",
+    "popular": "人気順",
+    "name": "A-Z順",
+    "distance": "距離順"
   },
   "search": {
     "placeholder": "検索...",

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { azKey } from "./reading.js";
 import compression from "compression";
 import express from "express";
 import { isAdultCategory } from "../src/utils/categories.js";
@@ -58,6 +59,7 @@ const {
   getItemImages,
   getItemReviews,
   getItemsAt,
+  bookedCount,
   getItemsByUser,
   getItemsInBox,
   getRating,
@@ -750,13 +752,20 @@ function listedItem(item, viewer) {
     shared: item.shared,
     owner: item.owner,
     rating: item.rating,
+    // Its name as it is put in order from A to Z: read into Latin letters,
+    // past any mark or number it starts with (see reading.js).
+    az: azKey(item),
+    // How many times it has been booked: what "popular" sorts by.
+    booked: bookedCount(item.id),
     // The bubble's Request goes the way its owner said first.
     contacts: item.contacts.slice(0, 1),
   };
   if (!item.spot) return listed;
   const own = viewer?.id === item.ownerId;
   const items = spotItemKinds(item, { publicOnly: !own }).filter((each) => own || mayView(viewer, each));
-  return { ...listed, count: items.length, categories: spotCategories(item, items) };
+  // A spot is as popular as everything on it together.
+  const booked = items.reduce((sum, each) => sum + bookedCount(each.id), listed.booked);
+  return { ...listed, booked, count: items.length, categories: spotCategories(item, items) };
 }
 
 // To the millionth of a degree — a hand's breadth — which is as near as a pin
@@ -1131,7 +1140,7 @@ app.get("/api/items/at", (req, res) => {
 app.get("/api/search", (req, res) => {
   const query = text(req.query.q, 60);
   if (query.length < 1) return res.json({ items: [] });
-  res.json({ items: searchItems(query, 200).filter((item) => mayView(req.user, item)).slice(0, 20).map(publicItem) });
+  res.json({ items: searchItems(query, 200).filter((item) => mayView(req.user, item)).slice(0, 20).map((item) => ({ ...publicItem(item), az: azKey(item) })) });
 });
 
 // Which country the request comes from, for where the map opens and where its
@@ -2264,6 +2273,7 @@ app.post("/api/ask", async (req, res) => {
       action: text(round?.action, 20),
       words: text(round?.words, TITLE_MAX),
       category: text(round?.category, 40),
+      sort: text(round?.sort, 20),
       lang: text(round?.lang, 2),
     }))
     .filter((round) => round.question && round.say);
@@ -2296,7 +2306,7 @@ app.post("/api/ask", async (req, res) => {
       whereAway: Boolean(req.body?.where?.away),
     }, before, seen);
     if (!answer) return res.status(422).json({ error: "It could not be answered", code: "DESCRIBE_FAILED" });
-    res.json({ say: answer.say.slice(0, 600), action: answer.action, words: answer.words.slice(0, TITLE_MAX), category: answer.category, item: answer.item, lang: answer.lang });
+    res.json({ say: answer.say.slice(0, 600), action: answer.action, words: answer.words.slice(0, TITLE_MAX), category: answer.category, item: answer.item, sort: answer.sort, lang: answer.lang });
   } catch (error) {
     describeFault(error, res, "answering the bar's question");
   }

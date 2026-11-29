@@ -13,7 +13,7 @@ function handheld() {
   return /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 }
 
-function distanceMeters(a, b) {
+export function distanceMeters(a, b) {
   const rad = Math.PI / 180;
   const dLat = (b.latitude - a.latitude) * rad;
   const dLng = (b.longitude - a.longitude) * rad;

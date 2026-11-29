@@ -34,6 +34,11 @@
     margin-bottom: 0;
   }
 
+  .layout:not(.listing) .sorts {
+    order: 1;
+    margin-bottom: 0;
+  }
+
   .layout:not(.listing) .frame {
     order: 2;
   }
@@ -648,6 +653,62 @@
 .kindOn {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* The order of the list, under the box that narrows it: the same switch, as
+   wide as the box. */
+.sorts {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 22px;
+  margin-bottom: 10px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+/* One order: its name, and at its right the two arrows that say which way it
+   runs. A rule between each and the next. */
+.sort,
+.sortOn {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sort + .sort,
+.sort + .sortOn,
+.sortOn + .sort {
+  border-left: 1px solid var(--ink);
+}
+
+.sortOn {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sortWay {
+  flex: none;
+  width: 6px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.sortFaint {
+  opacity: 0.3;
 }
 
 /* The category dropdown, drawn small rather than to a form field's size —

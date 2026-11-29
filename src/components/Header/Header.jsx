@@ -13,6 +13,7 @@ import * as api from "../../api.js";
 import { homePath } from "../../utils/categories.js";
 import { priceLine } from "../../utils/format.js";
 import { listedNow, seek } from "../../utils/seek.js";
+import { ASKED_SORTS, keepSort } from "../../utils/sort.js";
 import { itemPath } from "../../utils/spots.js";
 
 // The bar on every page. `back` swaps the wordmark for the way back, on the
@@ -175,10 +176,15 @@ export default function Header({ back = false, share = false, view, onView, quer
   }
   // The step the hint points at, taken — by its own button under the words.
   function follow() {
-    const { action, words, category, chosen } = hint;
+    const { action, words, category, chosen, sort } = hint;
     const mine = (go) => (user ? go() : navigate(loginPath()));
     setHint(null);
-    if (action === "open") navigate(itemPath(chosen));
+    // The order asked for with it — "the nearest", "the most popular" — is
+    // the order the list is put in.
+    if (ASKED_SORTS[sort]) keepSort(ASKED_SORTS[sort]);
+    if (action === "sort") {
+      if (!onView) navigate("/");
+    } else if (action === "open") navigate(itemPath(chosen));
     else if (action === "search") look(words);
     else if (action === "category") navigate(homePath(category));
     else if (action === "add") post();
@@ -192,11 +198,17 @@ export default function Header({ back = false, share = false, view, onView, quer
   // What its button says: the step, in the language the hint was said in —
   // the one the question was typed in, where that is not the page's.
   const said = hint?.lang ? i18n.getFixedT(hint.lang) : t;
-  const step = !hint || hint.thinking || hint.action === "none"
+  const stepSaid = !hint || hint.thinking || hint.action === "none"
     ? null
     : hint.action === "account" && !user
       ? said("header.signIn")
-      : said(`ask.do.${hint.action}`, { words: hint.words, category: hint.category ? said(`category.${hint.category}`) : "" });
+      : said(`ask.do.${hint.action}`, {
+          words: hint.words,
+          category: hint.category ? said(`category.${hint.category}`) : "",
+          sort: ASKED_SORTS[hint.sort] ? said(`ask.sorts.${hint.sort}`) : "",
+        });
+  // With the order it puts the list in, where it does and does not say so.
+  const step = stepSaid && ASKED_SORTS[hint.sort] && hint.action !== "sort" ? `${stepSaid} · ${said(`ask.sorts.${hint.sort}`)}` : stepSaid;
   // Put away by Escape, and by a press anywhere but on it or the box.
   useEffect(() => {
     if (!hint) return undefined;

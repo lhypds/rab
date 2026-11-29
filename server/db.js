@@ -731,6 +731,8 @@ async function checkIndexFolders(run) {
   if (indexDiffers) writePublicIndex();
 }
 const bookingsById = new Map();
+// How many bookings each item has, by its id (see bookedCount).
+let bookedMemo = null;
 const messagesByUser = new Map();
 let lastBookingId = 0;
 let lastMessageId = 0;
@@ -751,6 +753,7 @@ function perUnit({ kind: _kind, ...item }) {
 }
 
 function load() {
+  bookedMemo = null;
   itemsById.clear();
   idByOldId.clear();
   bookingsById.clear();
@@ -961,6 +964,7 @@ let depth = 0;
 
 function changed(userId, file) {
   unsaved.add(`${userId}/${file}`);
+  if (file === "bookings.json") bookedMemo = null;
 }
 
 function changedItem(item, from = null) {
@@ -1519,6 +1523,20 @@ function servedBooking(booking) {
     owner: nameOf(booking.ownerId),
     itemThumb: imageUrl(first?.thumb || first?.name),
   };
+}
+
+// How many times each item has been booked — asked for or confirmed, not
+// turned down or called off — by its id: what "popular" is counted by. Worked
+// out once and kept until a booking changes (see changed).
+export function bookedCount(itemId) {
+  if (!bookedMemo) {
+    bookedMemo = new Map();
+    for (const booking of bookingsById.values()) {
+      if (booking.status !== "pending" && booking.status !== "confirmed") continue;
+      bookedMemo.set(booking.itemId, (bookedMemo.get(booking.itemId) ?? 0) + 1);
+    }
+  }
+  return bookedMemo.get(itemId) ?? 0;
 }
 
 function bookingsWhere(test, limit = 200) {

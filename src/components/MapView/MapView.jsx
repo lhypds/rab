@@ -8,7 +8,7 @@ import { Link, Select, showToast, useLocation, useNavigate, useSearchParams } fr
 import { iconMarkup, markOf } from "../../utils/categoryIcons.js";
 import { priceLine, requestBudget, requestDates } from "../../utils/format.js";
 import { contactHref } from "../../utils/dialing.js";
-import { directionsLink } from "../../utils/maps.js";
+import { directionsLink, distanceMeters } from "../../utils/maps.js";
 import { CATEGORY_GROUPS, groupsFor, homeFilter, homePath, sortLabel, categoriesOfItem } from "../../utils/categories.js";
 import { isAdmin } from "../../utils/admin.js";
 import {
@@ -36,6 +36,7 @@ import { categoriesOf } from "../CategoryFilter/index.js";
 import CategoryIcon from "../CategoryIcon/index.js";
 import FilterBox from "../FilterBox/index.js";
 import { setListed } from "../../utils/seek.js";
+import { SORTS, SORT_EVENT, keepSort, keptSort } from "../../utils/sort.js";
 import ItemPreview from "../ItemPreview/index.js";
 import MessageModal from "../MessageModal/index.js";
 import { itemPath } from "../../utils/spots.js";
@@ -665,14 +666,61 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
   // Worked out again only when what it comes from changes — not when the map
   // is moved, or its pins arrive — so the list drawn from it (see sideList)
   // can be kept as it is meanwhile.
+  const [sort, setSortState] = useState(keptSort);
+  // Picked, an order runs the way it does first; the one in force, pressed
+  // again, runs the other way.
+  const pressSort = (by) => {
+    const next = { by, way: by === sort.by ? (sort.way === "asc" ? "desc" : "asc") : SORTS[by] };
+    keepSort(next);
+  };
+  // The order as it is kept: changed by the buttons here, and by the bar's
+  // "Ask AI" where an order was asked for.
+  useEffect(() => {
+    const read = (event) => setSortState(event.detail);
+    window.addEventListener(SORT_EVENT, read);
+    return () => window.removeEventListener(SORT_EVENT, read);
+  }, []);
   const listed = useMemo(() => {
     const here = offered ?? (sought && found ? [] : null);
     const pool =
       here && sought && found ? [...here, ...found.filter((item) => !here.some((each) => each.id === item.id))] : here;
-    return pool && (filtering ? pool.filter(passes) : pool);
+    const rows = pool && (filtering ? pool.filter(passes) : pool);
+    if (!rows) return rows;
+    // They come the newest first.
+    if (sort.by === "new") return sort.way === "desc" ? rows : [...rows].reverse();
+    // Array.sort is stable: rows that tie stay the newest first.
+    const turn = sort.way === "desc" ? -1 : 1;
+    if (sort.by === "name") {
+      const collator = new Intl.Collator(i18n.language, { numeric: true, sensitivity: "base" });
+      // By the name as the server read it — into Latin letters, past any
+      // mark or number it starts with — and a row that came without one by
+      // its name past those.
+      const name = (item) => item.az ?? ((item.title ?? "").replace(/^[^\p{L}]+/u, "") || (item.title ?? ""));
+      return [...rows].sort((a, b) => turn * collator.compare(name(a), name(b)));
+    }
+    // The most booked, then the most and the best rated.
+    if (sort.by === "popular") {
+      const of = (item) => [item.booked ?? 0, item.rating?.count ?? 0, item.rating?.average ?? 0];
+      return [...rows].sort((a, b) => {
+        const [x, y] = [of(a), of(b)];
+        return turn * (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+      });
+    }
+    // By distance: the ones with no address come last whichever way it runs,
+    // the newest first — as all of it is while where the reader stands is not
+    // yet known.
+    if (!spot) return rows;
+    const far = new Map(
+      rows.map((item) => [item, item.located && item.latitude != null && item.longitude != null ? distanceMeters(spot, item) : null]),
+    );
+    return [...rows].sort((a, b) => {
+      const [x, y] = [far.get(a), far.get(b)];
+      if (x === null || y === null) return (x === null) - (y === null);
+      return turn * (x - y);
+    });
     // `passes` and `filtering` are derived afresh each render from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offered, found, sought, category, group, query, t]);
+  }, [offered, found, sought, category, group, query, t, sort, spot, i18n.language]);
   // What is typed in the box — the one at the head of the column, as lists,
   // and the one in the top bar, which are the same — finds items, and with
   // them the themes and the categories to pick from: the ones named so, and
@@ -1820,6 +1868,29 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
         {/* The box that narrows the list: in the top bar where there is room
             (see Header), and here on a phone. */}
         <FilterBox slash className={styles.sideFilter} value={query} onChange={onQuery} placeholder={t("search.placeholder")} />
+        {/* Under the box, the order the list is in. */}
+        <div className={styles.sorts} role="group" aria-label={t("sort.label")}>
+          {Object.keys(SORTS).map((each) => {
+            // The way it runs, or would when picked: the arrow for it drawn
+            // whole, the other faint.
+            const way = sort.by === each ? sort.way : SORTS[each];
+            return (
+              <button
+                key={each}
+                type="button"
+                className={sort.by === each ? styles.sortOn : styles.sort}
+                aria-pressed={sort.by === each}
+                onClick={() => pressSort(each)}
+              >
+                {t(`sort.${each}`)}
+                <svg className={styles.sortWay} viewBox="0 0 8 12" aria-hidden="true">
+                  <path className={way === "asc" ? undefined : styles.sortFaint} d="M4 1 7 5H1z" />
+                  <path className={way === "desc" ? undefined : styles.sortFaint} d="M4 11 1 7h6z" />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
         {/* As lists, the column is what narrows them: the categories. */}
         {listing && (
           <div className={styles.categoryRow} role="group" aria-label={t("item.category")}>

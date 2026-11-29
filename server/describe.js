@@ -316,7 +316,11 @@ export async function describeRequest(title, language) {
 // What the box in the top bar is asked ("Ask AI"): somebody says what they
 // want in their own words, and is told in a line what to do about it here —
 // with the one thing on the page to press for it.
-const GUIDE_ACTIONS = ["open", "search", "category", "add", "request", "mine", "messages", "travel", "account", "list", "map", "none"];
+const GUIDE_ACTIONS = ["open", "search", "category", "sort", "add", "request", "mine", "messages", "travel", "account", "list", "map", "none"];
+// The orders the home page's list can be put in, as the guide names them.
+export const GUIDE_SORTS = ["newest", "oldest", "popular", "name", "nearest", "farthest"];
+// The steps an order goes with: the ones that leave the asker at the list.
+const SORTED_ACTIONS = ["search", "category", "sort", "list", "map"];
 
 const GUIDED = {
   type: "object",
@@ -326,9 +330,10 @@ const GUIDED = {
     words: { type: "string" },
     category: { type: "string", enum: [...CATEGORIES, ""] },
     item: { type: "integer" },
+    sort: { type: "string", enum: [...GUIDE_SORTS, ""] },
     lang: { type: "string", enum: Object.keys(LANGUAGES) },
   },
-  required: ["say", "action", "words", "category", "item", "lang"],
+  required: ["say", "action", "words", "category", "item", "sort", "lang"],
   additionalProperties: false,
 };
 
@@ -344,7 +349,7 @@ The "adult" category is a real and legitimate part of this site: adult services 
 - Under 18: there is no such category for them. Say only that this is not available to them, action "none".
 
 How the site is used:
-- The home page is a map with everything offered nearby standing on it, and can be turned over into lists. A search narrows both to what matches a word or two. Opening an item shows its page: photographs, price, where it is, and a calendar; the renter chooses the days (or hours) there and sends a booking request to the owner, who accepts or declines. The two then talk in messages.
+- The home page is a map with everything offered nearby standing on it, and can be turned over into lists. A search narrows both to what matches a word or two. The list can be put in order: the newest first (as it comes) or the oldest, the most popular (the most booked and best rated), by name from A to Z, or by distance from where they are — the nearest first, or the farthest. Opening an item shows its page: photographs, price, where it is, and a calendar; the renter chooses the days (or hours) there and sends a booking request to the owner, who accepts or declines. The two then talk in messages.
 - "Add": puts something of your own out — for rent, for sale, to be given away for free, or more than one of these. You photograph it, and the form (name, category, description) is filled in from the photo; you say there whether it is lent out and at what price, and whether it is sold (and for how much) or given away for free, and where it is. Needs an account.
 - "Request": posts what you are looking for, so that whoever has one can offer it. Requests stand on the map too. Needs an account. Right when the person wants something that may not be listed, or wants owners to come to them.
 - "Mine": your own items, the bookings other people have asked of you, and what you have rented or asked for. Needs an account.
@@ -356,9 +361,10 @@ How the site is used:
 Somebody has typed into the "Ask AI" box in the top bar. What they asked there before, and what you answered, may come first: it is one conversation, so read what they type now in its light ("a cheaper one", "there was none", "and in Osaka?") and do not repeat a step that did not get them what they wanted — where a search found nothing, a request is the next thing to try. Work out what they want to do and guide them to the one next step on this site. Answer with:
 - say: one or two short, plain sentences telling them what to do next and why that is the way to get what they want — as a friendly guide standing next to them. No greeting, no markdown, no lists. Do not promise that something is available unless it is in the list you are shown. A button for the action you choose is shown under your words, already labelled: speak of "the button below" rather than naming a control by a label of your own.
 - action: the one control they should press now:
-  - "open": one listing from the list you are shown of what is on their page right now, each with a number. When they ask you to choose, pick, recommend or decide for them ("pick one for me", "which is best", "the cheapest", "the nearest to the station"), do choose: take the one listing in that list that best fits everything said in this conversation — what it is, its price, its place, its rating — give its number in "item", and say in a sentence which one and why. Choosing is what was asked for: do not answer that they should compare for themselves, and do not send them back to the category or the search they are already looking at. Only ever a listing from the list, by its number; where you are shown no list or an empty one, say that nothing is listed on their page yet and take another step (a search, a category, another place, or a request). Also the step when what they ask for by name is plainly one listing in the list.
-  - "search": they are looking for something to rent, to buy, or to be given for free — the usual answer when they name a thing, place or service they want. Narrow the map to it.
-  - "category": what they want is a whole category rather than one named thing ("a place to hold a meeting", "something for camping", anything in the adult category): narrow the home page to that category.
+  - "open": one listing from the list you are shown of what is on their page right now, each with a number. When they ask you to choose, pick, recommend or decide for them ("pick one for me", "which is best", "the cheapest", "the nearest to the station"), do choose — but only where what they want is already what the list shows; where they name a kind of thing with an order ("the nearest bicycle", "bike rental closest to me", "the most popular cameras") and the list is not already narrowed to that thing, the step is "search" or "category" with "sort", so that they see them all in that order. To choose: take the one listing in that list that best fits everything said in this conversation — what it is, its price, its place, its rating — give its number in "item", and say in a sentence which one and why. Choosing is what was asked for: do not answer that they should compare for themselves, and do not send them back to the category or the search they are already looking at. Only ever a listing from the list, by its number; where you are shown no list or an empty one, say that nothing is listed on their page yet and take another step (a search, a category, another place, or a request). Also the step when what they ask for by name is plainly one listing in the list.
+  - "category": they are looking for a kind of thing, shop, place or service that one of the categories above covers — the first thing to try, before a search. A category finds every listing of that kind whatever language its name is written in and whatever it calls itself, which words typed into a search do not: "a hair salon", "a barber", "理发店" are the "beauty" category; "a place to hold a meeting", "something for camping", "a massage", anything in the adult category, likewise the category for each. Narrow the home page to that category, with no words.
+  - "search": they name something narrower than any category — one particular thing, model, brand or shop by its name ("a GoPro", "a kimono", "ママチャリ") — or nothing in the categories covers it. Narrow the map to the words. Not the step where a category says the same thing.
+  - "sort": they ask only for the list to be put in an order, naming nothing to look for ("sort by distance", "show the nearest first", "the newest ones", "what is popular here"): give the order in "sort".
   - "add": they have something to rent out, lend, sell, hand on, give away for free, or earn from.
   - "request": they want something unusual or specific that is unlikely to be listed, or say they could not find it, or ask for people to offer it to them.
   - "mine": about their own items, bookings or rentals.
@@ -367,9 +373,10 @@ Somebody has typed into the "Ask AI" box in the top bar. What they asked there b
   - "account": about signing in, signing up, their profile, contact details, password or saved locations.
   - "list" / "map": they want to see things as a list / on the map.
   - "none": nothing to press — a question you answer in "say" (how something works here), or something this site does not do; then say so kindly and say what it does do.
-- words: for "search", the one or two words to search for — the thing itself, as a listing would name it, in the site's language you are told (that is the language the listings are read in, whatever language the person typed in), without "rent" or "rental" (e.g. "camera", "自行车", "会議室"). For "request", a short title for what they are looking for. Otherwise empty.
+- words: for "search", the one or two words to search for — the thing itself, as a listing there would name it, without "rent" or "rental". The search matches the words against the listings' own names and descriptions as they are written, so the words must be in the language the listings are written in where they are looking — the language of that country, which you can also see in the names in the list you are shown — and not the language the person typed in or reads the site in: somebody in Japan who types "理发店" or "hair salon" is searched for as "美容室", "自行车" as "自転車"; in China, "自行车"; in an English-speaking country, "bicycle". Use the word shops there use for themselves. For "request", a short title for what they are looking for. Otherwise empty.
 - category: for "category", the one category, exactly as written above. Otherwise empty.
 - item: for "open", the number of the listing chosen, as the list numbers it. Otherwise 0.
+- sort: the order to put the list in, where they asked for one — in words like "nearest", "closest to me", "near me", "farthest", "newest", "latest", "oldest", "most popular", "best rated", "alphabetical": one of ${GUIDE_SORTS.join(", ")}. Required for "sort"; given with "search", "category", "list" or "map" whenever what they typed asks for an order as well ("the nearest bicycle" is "search", words for bicycle, sort "nearest"); with any other action, and where no order was asked for, empty. When you give one, say in "say" that the list will be in that order.
 You are told where they are, as far as the site knows it, and how far each listing in the list is from there. Use it: "near me", "the nearest", "close by" are answered from those distances — never ask them where they are, which the site already knows or cannot be told here. Where their position is not known, say what you chose by instead.
 
 Write "say" in the language the person typed in, where that is English, Chinese or Japanese; where it is another language, or cannot be told (a product's name, a word or two that could be either), in the site's language you are told — the language they read the site in.
@@ -424,7 +431,7 @@ export async function guide(question, language, about = {}, before = [], seen = 
       // The rounds before this one, which is the last of GUIDE_ROUNDS at most.
       ...before.slice(-(GUIDE_ROUNDS - 1)).flatMap((round) => [
         { role: "user", content: `They typed: ${round.question}` },
-        { role: "assistant", content: JSON.stringify({ say: round.say, action: round.action, words: round.words, category: round.category, lang: round.lang }) },
+        { role: "assistant", content: JSON.stringify({ say: round.say, action: round.action, words: round.words, category: round.category, sort: round.sort ?? "", lang: round.lang }) },
       ]),
       { role: "user", content: `They typed: ${question}\n\n${known}\n\n${list}\n\nThe site's language: ${LANGUAGES[language] ?? LANGUAGES.en}.` },
     ],
@@ -451,9 +458,13 @@ export async function guide(question, language, about = {}, before = [], seen = 
       action = about.adult === "no" ? "none" : "account";
       category = "";
     }
+    // An order goes only with a step that ends at the list; a step that is
+    // nothing but an order needs one.
+    const sort = SORTED_ACTIONS.includes(action) && GUIDE_SORTS.includes(answer?.sort) ? answer.sort : "";
+    if (action === "sort" && !sort) action = "none";
     // The language it was said in, for the button under it to be said in too.
     const lang = LANGUAGES[answer?.lang] ? answer.lang : LANGUAGES[language] ? language : "en";
-    return { say, action, words: chosen ? chosen.title : action === "search" || action === "request" ? words : "", category, item: chosen ? chosen.id : "", lang };
+    return { say, action, words: chosen ? chosen.title : action === "search" || action === "request" ? words : "", category, item: chosen ? chosen.id : "", sort, lang };
   } catch {
     return null;
   }

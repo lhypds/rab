@@ -560,8 +560,24 @@
       "travel": "Choose a place",
       "account": "Open your account",
       "list": "Show as lists",
-      "map": "Show the map"
+      "map": "Show the map",
+      "sort": "Sort: {{sort}}"
+    },
+    "sorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "popular": "Most popular",
+      "name": "A-Z",
+      "nearest": "Nearest first",
+      "farthest": "Farthest first"
     }
+  },
+  "sort": {
+    "label": "Sort",
+    "new": "Newest",
+    "popular": "Popular",
+    "name": "A-Z",
+    "distance": "Distance"
   },
   "search": {
     "placeholder": "Search...",
