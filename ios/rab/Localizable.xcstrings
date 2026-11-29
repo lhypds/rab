@@ -271,6 +271,12 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无" } }
       }
     },
+    "Reset" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リセット" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重置" } }
+      }
+    },
     "Add" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "追加" } },

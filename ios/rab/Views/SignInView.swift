@@ -174,16 +174,32 @@ struct SignInView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, Compact.inset)
             if showingServer {
-                TextField(AppModel.defaultServer, text: $model.server)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: model.server) {
-                        checked = false
-                        creating = false
-                        serverError = nil
+                HStack(spacing: 0) {
+                    TextField(AppModel.defaultServer, text: $model.server)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: model.server) {
+                            checked = false
+                            creating = false
+                            serverError = nil
+                        }
+                        .compactRow()
+                    // Back to rab's own address: at the field's right end, in
+                    // its box. Faint while the address is already that one.
+                    Button {
+                        model.server = AppModel.defaultServer
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: Compact.row, height: Compact.row)
+                            .contentShape(Rectangle())
                     }
-                    .compactRow()
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .disabled(model.server == AppModel.defaultServer)
+                    .accessibilityLabel("Reset")
+                }
                     .background(Color.white, in: RoundedRectangle(cornerRadius: Compact.corner))
                     // Close under its own label: nearer than two boxes stand.
                     .padding(.top, 4 - Self.gap)
