@@ -120,7 +120,7 @@ const { MAX_IMAGE_BYTES, imageFile, isStoredName, keepImages, keepRequestImages,
   "./images.js"
 );
 const { mailConfigured, sendMail } = await import("./mail.js");
-const { MODES, roundPrice, readMinDuration, tooShort, dayBands, dayPrice, listPrice, openByRule, parseHours, parseRates, readDayList, readCancel, readContacts, readDeposit, readDayHours, readInquiryUnit, readOpenDays, readPriceUnit, readUnit, timeQuote } = await import("./rates.js");
+const { MODES, roundPrice, readMinDuration, tooShort, dayBands, dayPrice, listPrice, openByRule, parseHours, parseRates, readDayList, readCancel, readContacts, readDeposit, readDayHours, readInquiryUnit, readOpenDays, readPriceUnit, readUnit, timeQuote, timeUnpriced } = await import("./rates.js");
 const { lookupRegion } = await import("./region.js");
 const { readPublicZip } = await import("./upload.js");
 const { DESCRIBE_PHOTOS_MAX, OpenAI, canDescribe, classifyListing, describeImage, describeObject, describeRequest, guide, GUIDE_ROUNDS } = await import("./describe.js");
@@ -954,13 +954,17 @@ function parseItem(body, { regionOptional = false, sharedMayBeOff = false } = {}
   // One that is not lent out at all — only for sale — is settled by asking
   // too: it has no calendar, no rental price, and no request to answer.
   // Neither is allowed too (see `offered` above).
-  const rentable = body?.spot === true || body?.rentable !== false;
+  // A spot says the same of its opening hours: one with none has no way it
+  // is booked, and need say no way to reach anybody.
+  const rentable = body?.rentable !== false;
   const mode = body?.shared === true || !rentable ? "inquiry" : MODES.has(body?.mode) ? body.mode : "day";
   const sent = !rentable ? [{}] : Array.isArray(body?.rates) && body.rates.length > 0 ? body.rates : [{ price: body?.price }];
   // What it costs need not be said: it is then listed as priced on request,
   // and what is asked for here is asked for without a total.
   const unpriced = sent.length === 1 && (sent[0]?.price == null || sent[0].price === "");
-  const parsed = unpriced ? { rates: [] } : parseRates(mode, sent, PRICE_MAX);
+  // Given away — or, a service, done — for nothing, it costs 0 however it
+  // is booked, whatever prices were sent.
+  const parsed = gift && rentable ? { rates: [{ price: 0, days: null }] } : unpriced ? { rates: [] } : parseRates(mode, sent, PRICE_MAX);
   if (parsed.error) return { error: parsed.error };
   // The hours it can be had, which only an item booked by the time has.
   const hours = mode === "time" ? parseHours(body?.hours) : { hours: [] };
@@ -972,7 +976,7 @@ function parseItem(body, { regionOptional = false, sharedMayBeOff = false } = {}
   // One that follows its account's contacts — the tick in its form — writes
   // none of its own: it is reached however the account is, now and later.
   const followContacts = body?.followContacts === true && body?.shared !== true;
-  if (mode === "inquiry" && offered && !followContacts && contacts.length === 0) {
+  if (mode === "inquiry" && (body?.spot === true ? rentable : offered) && !followContacts && contacts.length === 0) {
     return { error: "Say how you can be contacted", code: "CONTACT_REQUIRED" };
   }
 
@@ -1016,7 +1020,7 @@ function parseItem(body, { regionOptional = false, sharedMayBeOff = false } = {}
       // When a confirmed booking may still be called off by whoever made it.
       cancel: readCancel(body?.cancel),
       // The deposit asked for on top of the price, or null.
-      deposit: rentable ? readDeposit(body?.deposit, currency) : null,
+      deposit: rentable && !gift ? readDeposit(body?.deposit, currency) : null,
       // Whether it is lent out — for temporary use — at all: one that is not
       // is only for sale.
       rentable,
@@ -1028,6 +1032,8 @@ function parseItem(body, { regionOptional = false, sharedMayBeOff = false } = {}
       forSale,
       // Whether it is given away for nothing instead.
       gift,
+      // Whether it is a service rather than a thing: it is worded as one.
+      service: body?.spot !== true && body?.service === true,
       contacts,
       // Whether it is somebody else's rather than the account's own: it is
       // then kept under the public account, which is nobody's, and anybody
@@ -1171,6 +1177,17 @@ function itemAnswer(item, viewer) {
 app.get("/api/items/:id", (req, res) => {
   const item = getItem(req.params.id);
   if (!item) return res.status(404).json({ error: "No such item", code: "ITEM_NOT_FOUND" });
+  // One that is not published is not there for anybody else: its page is
+  // not found, the same as one that never was. It still opens for its owner,
+  // who publishes it from there, for the admin, and for whoever has a
+  // booking on it — the page is where both sides come back to for that.
+  if (!item.active) {
+    const viewer = req.user;
+    const allowed =
+      Boolean(viewer) &&
+      (viewer.id === item.ownerId || viewer.id === ADMIN_ID || getBookingsForItemByRenter(item.id, viewer.id).length > 0);
+    if (!allowed) return res.status(404).json({ error: "No such item", code: "ITEM_NOT_FOUND" });
+  }
   if (!mayView(req.user, item)) return res.status(403).json(AGE_FAULT);
   res.json(itemAnswer(item, req.user));
 });
@@ -1616,7 +1633,8 @@ app.post("/api/items/:id/bookings", requireSession, (req, res) => {
       return res.status(400).json({ error: "Book a longer stretch", code: "TIME_TOO_SHORT" });
     }
     // An item that says no price has hours that cost nothing that is known.
-    slots = [{ start: from, end: until, price: item.price == null ? null : price }];
+    // — and so has one with no default price, at hours with none of their own.
+    slots = [{ start: from, end: until, price: timeUnpriced(item, start, from, until) ? null : price }];
   }
 
   try {

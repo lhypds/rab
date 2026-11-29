@@ -99,7 +99,7 @@ export default function ItemPage({ id }) {
 
   return (
     <div className="page-shell">
-      <Header back />
+      <Header share />
       <main className="wide-page">
         {!item ? (
           error ? (

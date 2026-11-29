@@ -156,10 +156,16 @@
   "item": {
     "minDurationHint": "一次预约至少要这么长，是可用时间步长的整数倍。",
     "minDuration": "最短预约时长",
-    "region": "服务地区",
+    "region": "可提供使用的地区",
+    "regionService": "可提供服务的地区",
+    "kind": "类型",
+    "kindOf": {
+      "thing": "东西",
+      "service": "服务"
+    },
     "regionPlaceholder": "搜索城市、地区或邮编",
-    "regionRequired": "请选择服务地区",
-    "regionAdd": "+ 添加服务地区",
+    "regionRequired": "请选择地区",
+    "regionAdd": "+ 添加地区",
     "regionRemove": "删除",
     "regionHint": "必填。默认为你当前所在的城市。在地图上看这个地区的人会在列表里看到它，即使没有添加位置。",
     "perDay": "{{price}}/天",
@@ -198,7 +204,7 @@
     "publish": "发布",
     "unpublish": "取消发布",
     "add": "添加",
-    "missing": "该项目不存在或已被删除。",
+    "missing": "该项目未公开或已被删除。",
     "ageRequired": "此物品属于「成人」分类。请在账户中设置出生日期后查看。",
     "share": "分享",
     "bookmark": "收藏",
@@ -276,7 +282,7 @@
     "unitMinutes": "{{count}} 分钟",
     "unitHour": "1 小时",
     "unitHint": "预约时长按这个单位递增。下面的时间也按这个步长设定。",
-    "bookingType": "可用类型",
+    "bookingType": "可利用类型",
     "modeHint": {
       "day": "按天提供。",
       "time": "按日期和时间段提供。",
@@ -291,18 +297,30 @@
     },
     "depositRequired": "请填写押金金额。",
     "depositLine": "押金 {{price}}",
-    "sale": "是否出售、转让、买断或免费赠予",
+    "sale": "是否出售，或可免费赠送",
+    "saleService": "是否可买断，或免费提供",
     "salePrice": "价格",
     "saleOn": {
       "no": "否",
-      "yes": "出售、转让或买断",
-      "free": "免费赠予"
+      "yes": "出售",
+      "free": "可免费赠送"
     },
-    "giftLine": "免费赠予",
-    "gift": "赠予",
+    "saleOnService": {
+      "no": "否",
+      "yes": "可买断",
+      "free": "可免费提供"
+    },
+    "giftLine": "可免费赠送",
+    "giftLineService": "可免费提供",
+    "gift": "可免费赠送",
+    "giftService": "可免费提供",
     "saleRequired": "请填写价格。",
-    "saleLine": "出售 / 转让 / 买断 {{price}}",
-    "rent": "是否提供使用",
+    "saleLine": "出售 {{price}}",
+    "saleLineService": "买断 {{price}}",
+    "rent": "是否可预约使用（租赁）",
+    "rentService": "是否可预约",
+    "hasHours": "是否有可利用时间段",
+    "hasHoursHint": "比如商店（或虚拟店铺）的营业时间，服务的可使用时间。",
     "rentOn": {
       "no": "否",
       "yes": "是"
@@ -311,6 +329,7 @@
     "notOffered": "未提供",
     "offerRequired": "出售、赠予和使用至少要选一项。",
     "forSale": "出售",
+    "forSaleService": "可买断",
     "basePricing": "默认价格",
     "basePricingStep": "默认步长价格",
     "stepFormula": "= {{price}} × {{unit}} ÷ {{per}}",

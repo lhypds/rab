@@ -225,6 +225,9 @@ function startingFieldsAsSaved(item, calendar, lang) {
     // Whether it is lent out — for temporary use — at all: one that is not
     // is only for sale, and has none of what follows about booking it.
     rentOn: item?.rentable !== false,
+    // Whether it is a service rather than a thing: only the words asked
+    // with change, and what it is said to be where it is shown.
+    service: item?.service === true,
     salePrice: item?.salePrice != null ? String(item.salePrice) : "",
     // What it costs — the base price, and the dates with one of their own —
     // and the rules for hours.
@@ -290,18 +293,20 @@ const priceOf = (text) => (String(text).trim() !== "" && Number.isFinite(Number(
 // last, by the time, the stretches of single dates priced on their own.
 function cleanRates(fields, byTime) {
   const base = priceOf(fields.basePrice);
-  if (base === null) return [];
   const byPrice = new Map();
   for (const [day, text] of Object.entries(fields.datePrices)) {
     const price = priceOf(text);
     if (price !== null) byPrice.set(price, [...(byPrice.get(price) ?? []), day]);
   }
-  return [
-    { price: base, days: null },
-    ...fields.extraRates,
+  const own = [
     ...[...byPrice.entries()].map(([price, dates]) => ({ price, days: null, dates: dates.sort() })),
     ...(byTime ? slotRates(fields.slotPrices) : []),
   ];
+  // No default price: nothing at all, where no date has a price of its own
+  // either — and otherwise a first rule that says none, so the dates priced
+  // are, and every other day is priced on request.
+  if (base === null) return own.length === 0 ? [] : [{ price: null, days: null }, ...own];
+  return [{ price: base, days: null }, ...fields.extraRates, ...own];
 }
 
 // The stretches of single dates priced on their own, as the fewest rules that
@@ -944,6 +949,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
         ...current,
         category: listing.category ?? "",
         title: (listing.title || current.title).slice(0, TITLE_MAX),
+        what: (listing.what || current.what).slice(0, WHAT_MAX),
         description: (listing.description || current.description).slice(0, DESCRIPTION_MAX),
       }));
     } catch (describeError) {
@@ -1119,8 +1125,17 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
   const priced = !fields.spot;
   // Whether it is lent out at all. One that is not — only for sale — is
   // settled by asking: no calendar, no rental price, no request.
-  const rentable = !priced || fields.rentOn;
+  // A spot is asked the same as whether it has opening hours at all: one
+  // that has none says no way it is booked, no hours and no calendar.
+  const rentable = fields.rentOn;
   const mode = rentable ? fields.mode : "inquiry";
+  // Given away — or, a service, done — for nothing: it then has no prices,
+  // no currency and no deposit to ask for, and costs 0 where it is booked.
+  const giftOn = priced && fields.giftOn;
+  const charged = priced && !giftOn;
+  // A service is asked about in a service's words (see the i18n keys).
+  const service = priced && fields.service;
+  const worded = (key) => (service ? `${key}Service` : key);
   const byTime = mode === "time";
   // Booked by asking: no calendar and no request, only how the owner is reached.
   const inquiry = mode === "inquiry";
@@ -1144,10 +1159,11 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
   const following = fields.followContacts && !fields.shared;
   // The prices as written, one step's each by the time — and as kept, for
   // the stretch it is priced by: a step's price times the steps in it.
-  const stepRates = priced && rentable ? cleanRates(fields, byTime) : [];
+  const stepRates = !priced || !rentable ? [] : giftOn ? [{ price: 0, days: null }] : cleanRates(fields, byTime);
   const stepRate = byTime ? fields.priceUnit / fields.unit : 1;
   const toKept = (price) => Math.round(price * stepRate * 100) / 100;
-  const rates = stepRate === 1 ? stepRates : stepRates.map((rate) => ({ ...rate, price: toKept(rate.price) }));
+  // (A first rule with no price — no default — stays without one.)
+  const rates = stepRate === 1 ? stepRates : stepRates.map((rate) => (rate.price == null ? rate : { ...rate, price: toKept(rate.price) }));
   // The default price for the whole stretch priced by, worked out from the
   // step's and back. What was typed is kept on show while the step's price is
   // still the one it came to, so a third of a price is not rounded under the
@@ -1182,12 +1198,11 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
   // The deposit as it would be kept: a sum where one is asked for and written,
   // or null.
   const depositSum = priceOf(fields.deposit);
-  const deposit = priced && rentable && fields.depositOn && depositSum !== null && depositSum > 0 ? roundPrice(depositSum, fields.currency) : null;
+  const deposit = charged && rentable && fields.depositOn && depositSum !== null && depositSum > 0 ? roundPrice(depositSum, fields.currency) : null;
   // What it is sold for, kept the same way: a sum where one is written, or
   // null — for sale or not. One for sale has to say it (see `fault`).
   const saleSum = priceOf(fields.salePrice);
   const salePrice = priced && saleSum !== null && saleSum > 0 ? roundPrice(saleSum, fields.currency) : null;
-  const giftOn = priced && fields.giftOn;
   const saleOn = priced && fields.saleOn && !giftOn;
   // What the calendar's single dates say, where it still goes against the
   // rule: a date closed that the rule has, one opened that it leaves out.
@@ -1212,6 +1227,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
     salePrice,
     forSale: saleOn,
     gift: giftOn,
+    service,
     rentable,
     contacts,
     followContacts: following,
@@ -1221,7 +1237,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
     openDays,
     dayHours: keptDayHours,
     // It may be left without one: priced on request.
-    price: rates.length === 0 ? null : listPrice(mode, rates),
+    price: rates.length === 0 || rates[0].price == null ? null : listPrice(mode, rates),
     currency: fields.currency,
     images: fields.images,
     thumb: fields.images[0]?.thumb ?? null,
@@ -1286,7 +1302,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
     // Booked by asking, the first way to reach the owner has to be written.
     if (inquiry && (rentable || saleOn || giftOn) && !following && contacts.length === 0) return t("item.contactRequired");
     // A deposit asked for has to say how much.
-    if (priced && rentable && fields.depositOn && deposit === null) return t("item.depositRequired");
+    if (charged && rentable && fields.depositOn && deposit === null) return t("item.depositRequired");
     // And one for sale, for how much.
     if (saleOn && salePrice === null) return t("item.saleRequired");
     return "";
@@ -1322,6 +1338,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
       salePrice,
       forSale: saleOn,
       gift: giftOn,
+      service,
       rentable,
       contacts,
       followContacts: following,
@@ -1452,7 +1469,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   // stretch it is priced by, and the pencil asks it in the
                   // same: brought back onto one step as it is kept.
                   onOpen={
-                    priced
+                    charged
                       ? (day) =>
                           setPricing({
                             day,
@@ -1530,6 +1547,38 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   disabled={busy}
                   hintClassName={styles.hint}
                 />
+              )}
+              {/* Whether it is a thing or a service, over the pages it goes
+                  on: the words the rest of the form asks with follow it. */}
+              {!fields.spot && (
+                <div className="field">
+                  {/* The label, and the pair on the same line after it: two
+                      buttons side by side with no gap, as the item and spot
+                      pair above is — each its mark and then its name. */}
+                  <div className="field-inline">
+                    <span className="field-label">{t("item.kind")}</span>
+                    <span className="button-pair" role="group" aria-label={t("item.kind")}>
+                      <button type="button" className="pair-button" aria-pressed={!fields.service} onClick={() => set("service", false)} disabled={busy}>
+                        {/* A box: a thing. */}
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+                          <path d="m3 8 9 5 9-5" />
+                          <path d="M12 13v8" />
+                        </svg>
+                        {t("item.kindOf.thing")}
+                      </button>
+                      <button type="button" className="pair-button" aria-pressed={fields.service} onClick={() => set("service", true)} disabled={busy}>
+                        {/* A hand held out: help given, a service. */}
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M11 12h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 14" />
+                          <path d="m7 18 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+                          <path d="m2 13 6 6" />
+                        </svg>
+                        {t("item.kindOf.service")}
+                      </button>
+                    </span>
+                  </div>
+                </div>
               )}
               {/* And for an item, which pages it goes on. */}
               {!editing && !fields.spot && (
@@ -1626,8 +1675,8 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 <span className={styles.hint}>{t("item.generateHint")}</span>
               </div>
 
-              {/* What the brain fills in — the name, the category and the
-                  description — in a dashed frame the line from its button
+              {/* What the brain fills in — the name, what it is, the category
+                  and the description — in a dashed frame the line from its button
                   runs to. What it leaves alone comes after the frame. */}
               <div className={styles.aiFrame}>
                 <label className="field">
@@ -1638,6 +1687,19 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     onChange={(event) => set("title", event.target.value)}
                     maxLength={TITLE_MAX}
                   />
+                </label>
+
+                {/* Under its name, a few words for what it is — "Film camera",
+                    "Hair salon" — kept apart from the name. */}
+                <label className="field">
+                  <span className="field-label">
+                    {t("item.what")}
+                    <span className="field-count">
+                      {fields.what.length}/{WHAT_MAX}
+                    </span>
+                  </span>
+                  <input className="text-input" value={fields.what} onChange={(event) => set("what", event.target.value)} maxLength={WHAT_MAX} />
+                  <span className={styles.hint}>{t("item.whatHint")}</span>
                 </label>
 
                 {/* Under them, its category — and beside it the button that
@@ -1701,18 +1763,6 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 </label>
               </div>
 
-              {/* Under its name, a few words for what it is — "Film camera",
-                  "Hair salon" — kept apart from the name. */}
-              <label className="field">
-                <span className="field-label">
-                  {t("item.what")}
-                  <span className="field-count">
-                    {fields.what.length}/{WHAT_MAX}
-                  </span>
-                </span>
-                <input className="text-input" value={fields.what} onChange={(event) => set("what", event.target.value)} maxLength={WHAT_MAX} />
-                <span className={styles.hint}>{t("item.whatHint")}</span>
-              </label>
             </div>
   );
 
@@ -1794,7 +1844,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   Filled in with the town the item is in; changing it, or
                   starting to, makes it the reader's own choice. */}
               <div className="field">
-                <span className="field-label">{t("item.region")}</span>
+                <span className="field-label">{t(worded("item.region"))}</span>
                 <AreaField
                   value={fields.region}
                   near={here}
@@ -1878,13 +1928,13 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
               {/* First of all, whether it is lent out — for temporary use — at
                   all: only then is there a way to book it, a price for it
                   and days it can be had, which is everything from here on. */}
-              {priced && (
+              {(
               <div className="field">
-                <span className="field-label">{t("item.rent")}</span>
+                <span className="field-label">{t(fields.spot ? "item.hasHours" : worded("item.rent"))}</span>
                 <div className={styles.modeRow}>
                   <Select
                     className={styles.currency}
-                    label={t("item.rent")}
+                    label={t(fields.spot ? "item.hasHours" : worded("item.rent"))}
                     value={fields.rentOn ? "yes" : "no"}
                     onChange={(value) => {
                       const on = value === "yes";
@@ -1901,6 +1951,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     options={["no", "yes"].map((each) => ({ value: each, label: t(`item.rentOn.${each}`) }))}
                   />
                 </div>
+                {fields.spot && <span className={styles.hint}>{t("item.hasHoursHint")}</span>}
               </div>
               )}
 
@@ -1942,11 +1993,24 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     </button>
                   ))}
                 </div>
-                <span className={styles.hint}>{t(fields.shared ? "item.modeHintShared" : `item.modeHint.${mode}`)}</span>
+                {/* What each of the three is, all said whichever is picked,
+                    each under its name — as the item and spot pair says its
+                    two. Somebody else's has the one way, and says why. */}
+                {fields.shared ? (
+                  <span className={styles.hint}>{t("item.modeHintShared")}</span>
+                ) : (
+                  <div className="field-hints">
+                    {MODES.map((each) => (
+                      <span key={each} className={styles.hint}>
+                        <strong>{t(`item.mode.${each}`)}</strong>{t("publish.colon")}{t(`item.modeHint.${each}`)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               )}
 
-              {priced && rentable && (
+              {charged && rentable && (
               <div className="field">
                 <span className="field-label">{t("item.pricing")}</span>
                 <div className={styles.modeRow}>
@@ -2169,7 +2233,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   <span className={styles.hint}>{t("item.minDurationHint")}</span>
                   {/* Under the step, what one step costs: worked out from the
                       default price above. */}
-                  {priced && (
+                  {charged && (
                     <>
                       {basePriceRow}
                       <span className={styles.hint}>{t("item.pricingHint.time")}</span>
@@ -2317,13 +2381,13 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     // What each stretch costs, written on it: the price in
                     // force on that date when the stretch starts — the
                     // date's own base price where it has one.
-                    priceAt={priced ? (day, time) => compactPrice(hourPrice(stepDraft, day, time), fields.currency, lang) : undefined}
+                    priceAt={charged ? (day, time) => compactPrice(hourPrice(stepDraft, day, time), fields.currency, lang) : undefined}
                     // The same figure written out in full, for when the
                     // pointer asks about a stretch.
                     // Said under the pointer with what stretch of the clock
                     // it is for: "¥1,500 / 30 min".
                     fullPriceAt={
-                      priced
+                      charged
                         ? (day, time) =>
                             t("item.perHour", {
                               price: wholePrice(hourPrice(stepDraft, day, time), fields.currency, lang),
@@ -2338,7 +2402,7 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                     // and can be drawn out as far as the stretch of hours the
                     // cell is in reaches (`from` to `until`), and no further.
                     onPrice={
-                      priced
+                      charged
                         ? (day, start, end, run) => {
                             const own = fields.slotPrices.find((slot) => slot.day === day && slot.start <= start && slot.end >= end);
                             setPricing({ day, start, end, from: run.start, until: run.end, price: shownPrice(own?.price ?? "", fields.currency) });
@@ -2401,23 +2465,23 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                   deposit. */}
               {priced && (
               <div className="field">
-                <span className="field-label">{t("item.sale")}</span>
+                <span className="field-label">{t(worded("item.sale"))}</span>
                 <div className={styles.modeRow}>
                   <Select
                     className={styles.currency}
-                    label={t("item.sale")}
+                    label={t(worded("item.sale"))}
                     value={fields.giftOn ? "free" : fields.saleOn ? "yes" : "no"}
                     onChange={(value) => {
                       setFields((current) => ({ ...current, saleOn: value === "yes", giftOn: value === "free" }));
                       setError("");
                     }}
-                    options={["no", "yes", "free"].map((each) => ({ value: each, label: t(`item.saleOn.${each}`) }))}
+                    options={["no", "yes", "free"].map((each) => ({ value: each, label: t(`${worded("item.saleOn")}.${each}`) }))}
                   />
                 </div>
                 {/* The currency is asked for with the rental prices below;
                     with none of those, here — unless it is not for sale
                     or given away either, when there is no sum to be in it. */}
-                {!rentable && (saleOn || giftOn) && (
+                {!rentable && saleOn && (
                   <div className={styles.modeRow}>
                     <span className={styles.everyDay}>{t("item.currency")}</span>
                     <Select
@@ -2434,16 +2498,15 @@ export default function ItemModal({ isOpen, item = null, calendar = null, onClos
                 )}
                 {/* The sum is asked for only of one for sale: on one that
                     is not, what was written is kept and not shown.
-                    Given away, it reads 0 and cannot be changed — what was
+                    Given away, no sum is asked for at all — what was
                     written before is kept for when it is sold again. */}
-                {(saleOn || giftOn) && (
+                {saleOn && (
                   <div className={styles.modeRow}>
                     <span className={styles.everyDay}>{t("item.salePrice")}</span>
                     <PriceInput
                       currency={fields.currency}
                       className={styles.rulePrice}
-                      value={giftOn ? "0" : shownPrice(fields.salePrice, fields.currency)}
-                      disabled={giftOn}
+                      value={shownPrice(fields.salePrice, fields.currency)}
                       onChange={(event) => {
                         set("salePrice", priceText(event.target.value, fields.currency));
                         setError("");

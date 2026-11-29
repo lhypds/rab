@@ -19,6 +19,11 @@ import { itemPath } from "../../utils/spots.js";
 // pages that are somewhere you went to rather than where you start: back to the
 // list the page was opened from, where it was opened from one (the row says so
 // in the entry's state), and to the map otherwise.
+// `share` is the bar of a page made to be sent to somebody (an item's, a
+// spot's): whoever opens the link did not come from anywhere here, so it has
+// no way back and nothing that adds to the map or asks of it — only the
+// wordmark, what is one's own, the messages, the account and the language.
+// The envelope is there for a stranger too, and sends them to sign up.
 // Asked of the window by anything that wants the form for putting something
 // out for rent opened: `window.dispatchEvent(new Event(LIST_EVENT))`.
 export const LIST_EVENT = "rab:list";
@@ -51,7 +56,7 @@ function metresBetween(a, b) {
   return Math.round(6371000 * 2 * Math.asin(Math.sqrt(h)));
 }
 
-export default function Header({ back = false, view, onView, query = "", onQuery }) {
+export default function Header({ back = false, share = false, view, onView, query = "", onQuery }) {
   const { t, i18n } = useTranslation();
   const { user, unread } = useAuth();
   const navigate = useNavigate();
@@ -260,7 +265,7 @@ export default function Header({ back = false, view, onView, query = "", onQuery
     <>
       <header className="topbar" data-guide={hint?.action}>
         <span className="topbar-brand">
-          {back ? (
+          {back && !share ? (
             <ActionButton
               tooltip={t(fromList ? "header.back" : "header.backHome")}
               tooltipLeft
@@ -305,6 +310,7 @@ export default function Header({ back = false, view, onView, query = "", onQuery
             saying what the list is narrowed to. Not on a phone, where the bar is full — there the two are
             marks among the buttons, and the box that narrows stands over the
             list (see MapView). */}
+        {!share && (
         <span className="topbar-filter">
           <button type="button" className="topbar-have" data-guide-target="add" onClick={post}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -349,9 +355,12 @@ export default function Header({ back = false, view, onView, query = "", onQuery
             )}
           </span>
         </span>
+        )}
         <span className="topbar-action-slot">
           {/* On a phone only, where the middle of the bar is put away: "I
               have" — a plus in a ring — and "I need" — a glass — as marks. */}
+          {!share && (
+          <>
           <button type="button" className="topbar-word" aria-label={t("header.have")} title={t("header.have")} onClick={post}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
@@ -365,6 +374,8 @@ export default function Header({ back = false, view, onView, query = "", onQuery
               <path d="m15.5 15.5 5 5" />
             </svg>
           </button>
+          </>
+          )}
           {/* How the home page is read: on the map, or as lists. A pair, the
               one in force turned over. Only on the page that has both. */}
           {onView && (
@@ -402,6 +413,7 @@ export default function Header({ back = false, view, onView, query = "", onQuery
           {/* Somewhere else to stand: another country, another town, and the
               map goes there (see TravelModal). A plane leaving the ground,
               filled rather than outlined. */}
+          {!share && (
           <span className="topbar-travel">
             <ActionButton tooltip={t("travel.title")} data-guide-target="travel" onClick={() => setTravelOpen(true)}>
               <svg viewBox="0 0 24 24">
@@ -409,16 +421,17 @@ export default function Header({ back = false, view, onView, query = "", onQuery
               </svg>
             </ActionButton>
           </span>
+          )}
           {/* What somebody said to you — and what became of a booking, which
               arrives as a line in the same place. The dot says something is
               waiting; how much, and from whom, is the answer inside. */}
-          {user && (
+          {(user || share) && (
             <span className="topbar-badge">
               <ActionButton
                 tooltip={t("messages.title")}
                 data-guide-target="messages"
                 aria-label={unread > 0 ? t("messages.waiting", { n: unread }) : t("messages.title")}
-                onClick={() => setMessagesOpen(true)}
+                onClick={() => (user ? setMessagesOpen(true) : navigate(loginPath()))}
               >
                 <svg viewBox="0 0 24 24">
                   <path d="M3 6h18v12H3z" />

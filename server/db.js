@@ -1109,6 +1109,8 @@ function servedItem(item) {
     forSale: item.gift !== true && item.salePrice != null && item.forSale !== false,
     // Whether it is given away for nothing — which one for sale is not.
     gift: item.gift === true,
+    // Whether it is a service rather than a thing.
+    service: item.service === true,
     // Whether it is lent out at all: one that is not is only for sale.
     rentable: item.rentable !== false,
     // Whether it is somebody else's, put here by an account that does not
@@ -1349,6 +1351,8 @@ function itemFields(item) {
     salePrice: item.salePrice ?? null,
     forSale: item.gift !== true && item.salePrice != null && item.forSale !== false,
     gift: item.gift === true,
+    // Whether it is a service rather than a thing.
+    service: item.service === true,
     // Whether it is lent out at all: one that is not is only for sale.
     rentable: item.rentable !== false,
     // Following its account's contacts, it keeps none of its own.

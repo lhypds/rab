@@ -263,6 +263,8 @@ export default function ItemView({
   // the phone's scanner registers is, to start with). No price, nothing to ask.
   const notOffered = !item.spot && item.rentable === false && !forSale(item) && !isGift(item);
   // Only given away — not lent out: it costs nothing, and says so.
+  // A spot with no opening hours: nothing is said of how or when it is had.
+  const noHours = Boolean(item.spot) && item.rentable === false;
   const giftOnly = !item.spot && item.rentable === false && isGift(item);
   const priceOnRequest = priceToday == null;
   const priceHead =
@@ -418,9 +420,9 @@ export default function ItemView({
   const status = notOffered
       ? t("item.notOffered")
       : saleOnly
-      ? t("item.forSale")
+      ? t(item.service ? "item.forSaleService" : "item.forSale")
       : giftOnly
-      ? t("item.gift")
+      ? t(item.service ? "item.giftService" : "item.gift")
       : inquiry
       ? t("item.byInquiry")
       : free?.now
@@ -435,7 +437,7 @@ export default function ItemView({
   // or of the share row on a spot, which has no price.
   const statusTags = (
     <span className={styles.statusTags}>
-      <span className={`status ${!notOffered && (inquiry || free?.now) ? "status-confirmed" : "status-pending"}`}>{status}</span>
+      {!noHours && <span className={`status ${!notOffered && (inquiry || free?.now) ? "status-confirmed" : "status-pending"}`}>{status}</span>}
       {!item.active && <span className="status status-off">{t("spot.unpublished")}</span>}
     </span>
   );
@@ -468,7 +470,7 @@ export default function ItemView({
   // How the owner is reached: on an item, over its calendar — in its place,
   // booked by asking; on a spot, under it, over the button that does the
   // reaching.
-  const contactPart = (inquiry || contacts.length > 0) && (
+  const contactPart = ((inquiry && !noHours) || contacts.length > 0) && (
     <>
       <div className={`${styles.calendarHead} ${styles.contactHead}`}>
         <h2>{t("item.contact")}</h2>
@@ -514,7 +516,7 @@ export default function ItemView({
           ))}
         </dl>
       ) : null}
-      {inquiry && !notOffered && item.active && <p className={styles.small}>{shared || !item.owner ? t("item.inquiryExplainShared") : t("item.inquiryExplain", { name: formatUsername(item.owner) })}</p>}
+      {inquiry && !notOffered && !noHours && item.active && <p className={styles.small}>{shared || !item.owner ? t("item.inquiryExplainShared") : t("item.inquiryExplain", { name: formatUsername(item.owner) })}</p>}
     </>
   );
 
@@ -698,8 +700,8 @@ export default function ItemView({
               nor a way it is booked to say up here. */}
           {!item.spot && (
           <p className={styles.price}>
-            {!notOffered && <strong>{saleOnly ? formatPrice(item.salePrice, item.currency, lang) : giftOnly ? t("item.giftLine") : priceOnRequest ? t("item.priceOnRequest") : priceHead}</strong>}
-            {!saleOnly && !giftOnly && !priceOnRequest && (
+            {!notOffered && <strong>{saleOnly ? formatPrice(item.salePrice, item.currency, lang) : isGift(item) ? t(item.service ? "item.giftLineService" : "item.giftLine") : priceOnRequest ? t("item.priceOnRequest") : priceHead}</strong>}
+            {!saleOnly && !isGift(item) && !priceOnRequest && (
               <span>
                 {bySlot
                   ? t("item.anHour", { unit: unitName(priceUnitOf(item), t) })
@@ -709,8 +711,7 @@ export default function ItemView({
               </span>
             )}
             {item.deposit != null && <span>{t("item.depositLine", { price: formatPrice(item.deposit, item.currency, lang) })}</span>}
-            {!saleOnly && forSale(item) && <span>{t("item.saleLine", { price: formatPrice(item.salePrice, item.currency, lang) })}</span>}
-            {!giftOnly && isGift(item) && <span>{t("item.giftLine")}</span>}
+            {!saleOnly && forSale(item) && <span>{t(item.service ? "item.saleLineService" : "item.saleLine", { price: formatPrice(item.salePrice, item.currency, lang) })}</span>}
             {statusTags}
           </p>
           )}

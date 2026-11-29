@@ -13,15 +13,16 @@ import { modelFor } from "./settings.js";
 
 const LANGUAGES = { en: "English", zh: "Simplified Chinese", ja: "Japanese" };
 
-// What the answer has to be: exactly these three, and nothing else.
+// What the answer has to be: exactly these four, and nothing else.
 const LISTING = {
   type: "object",
   properties: {
     category: { type: "string", enum: CATEGORIES },
+    what: { type: "string" },
     title: { type: "string" },
     description: { type: "string" },
   },
-  required: ["category", "title", "description"],
+  required: ["category", "what", "title", "description"],
   additionalProperties: false,
 };
 
@@ -33,10 +34,11 @@ Most are things that are owned and lent — a camera, a car, a tent; some are pl
 
 Answer with:
 - category: one of the categories exactly as written above; "other" where none fits. Do not stretch a category to cover something it is not: a pen is "other", not "electronics".
+- what: the short category — the sort of thing it is in one to three words, more exact than the category and with no product name, make or model, even where the title is one: "Coffee mug", "Folding chair", "Mirrorless camera", "Cordless drill". Capitalised like a label where the language has capitals, no full stop.
 - title: what a renter would search for. Where the thing is a well-known product, its title is the product's name — "Nintendo Switch", "AirPods Pro", "Dyson V11", "LEGO Millennium Falcon", "Rubik's Cube" — whether the name is written on it or it is recognised by its look; give the exact model or generation only where you are sure of it, and otherwise the name as far as you are ("iPhone", not a guessed "iPhone 15 Pro"). Where it is not a product anybody knows by name, the thing itself ("Wooden folding chair"), with its make where one can be read off it; do not put a product's name on something that only resembles it. A few words, no full stop, nothing about renting.
 - description: two or three plain sentences a renter would want: what it is, what can be seen of its condition and what comes with it. Only what the photographs show — no price, no promises, nothing invented.
 
-Write the title and the description in the language you are asked for.`;
+Write what it is, the title and the description in the language you are asked for.`;
 
 let client = null;
 
@@ -112,6 +114,7 @@ export async function describeImage(buffers, language) {
   if (!answer || typeof answer !== "object") return null;
   return {
     category: CATEGORIES.includes(answer.category) ? answer.category : "other",
+    what: String(answer.what ?? "").trim(),
     title: String(answer.title ?? "").trim(),
     description: String(answer.description ?? "").trim(),
   };

@@ -117,10 +117,10 @@ export function priceLine(item, locale, t) {
   if (item.spot) return "";
   // One that is only for sale says what it is sold for.
   if (item.rentable === false && forSale(item)) {
-    return t("item.saleLine", { price: formatPrice(item.salePrice, item.currency, locale) });
+    return t(item.service ? "item.saleLineService" : "item.saleLine", { price: formatPrice(item.salePrice, item.currency, locale) });
   }
-  // One that is only given away says so.
-  if (item.rentable === false && isGift(item)) return t("item.giftLine");
+  // One given away — or, a service, done — for nothing says so, booked or not.
+  if (isGift(item)) return t(item.service ? "item.giftLineService" : "item.giftLine");
   // One offered no way — not lent out, not for sale, not given — has no price.
   if (item.rentable === false) return "";
   // One that says no price is asked about, however it is booked.

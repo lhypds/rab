@@ -90,10 +90,13 @@ export function parseRates(mode, value, priceMax) {
   const rates = [];
   for (const [index, entry] of value.entries()) {
     const price = readPrice(entry?.price, priceMax);
-    if (price === null) return { error: "Every price rule needs a price" };
     // The first rule of a by-the-day item is the price of an ordinary day, so
     // it is for every day whatever it was sent saying.
     const base = index === 0;
+    // Only the first may say none — no default price, with dates priced on
+    // their own after it: every other day is then priced on request.
+    const none = base && value.length > 1 && (entry?.price == null || entry.price === "");
+    if (price === null && !none) return { error: "Every price rule needs a price" };
     const days = base ? null : readWeekdays(entry?.days);
     const dates = base ? null : readDates(entry?.dates);
     const rate = dates ? { price, days, dates } : { price, days };
@@ -333,6 +336,16 @@ const MINUTE_RE = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
 // Whether the stretch asked for is shorter than the item lets one booking be.
 export function tooShort(item, start, end) {
   return minutes(end) - minutes(start) < readMinDuration(item.minDuration, readUnit(item.unit));
+}
+
+// Whether any piece of a stretch of one day has no price said: an item with
+// no default price, asked for at hours that have none of their own.
+export function timeUnpriced(item, day, start, end) {
+  const unit = readUnit(item.unit);
+  for (let at = minutes(start); at < minutes(end); at += unit) {
+    if (hourPrice(item, day, clock(at)) == null) return true;
+  }
+  return false;
 }
 
 export function timeQuote(item, day, start, end) {
