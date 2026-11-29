@@ -31,6 +31,10 @@ struct ItemsView: View {
     @State private var choosingLanguage = false
     /// What recognizing everything could not do, the last time it was asked.
     @State private var trouble: String?
+    /// What went wrong, said in a box over the grid: whether it is up, and
+    /// its words — kept while it goes away, when what it said is forgotten.
+    @State private var alerting = false
+    @State private var alertWords = ""
     /// The pages opened from the grid, the last on top.
     @State private var path: [Route] = []
     /// The items picked, while several are being picked at once — a long
@@ -90,16 +94,6 @@ struct ItemsView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let problem = model.listingsError {
-                        Text("Your items could not be loaded from rab: \(problem)")
-                            .font(Compact.font)
-                            .foregroundStyle(.red)
-                    }
-                    if let trouble {
-                        Text(trouble)
-                            .font(Compact.font)
-                            .foregroundStyle(.red)
-                    }
                     LazyVGrid(columns: ItemGrid.columns, spacing: ItemGrid.gap) {
                         // What is still on this phone only.
                         ForEach(onPhone.filter { shows($0.category, recognized: $0.isRecognized) }) { item in
@@ -167,9 +161,37 @@ struct ItemsView: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
+    /// What there is to say went wrong: the items that could not be loaded,
+    /// or the ones picked that could not be done.
+    private var problem: String? {
+        if let trouble { return trouble }
+        if let why = model.listingsError {
+            return Language.text("Your items could not be loaded from rab: \(why)")
+        }
+        return nil
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             grid
+            // What went wrong is said in a box, not over the grid: it comes up
+            // when there is something to say, and goes when a later asking
+            // succeeds. Closed, it is forgotten.
+            .alert(Text(verbatim: alertWords), isPresented: $alerting) {}
+            .onChange(of: problem, initial: true) {
+                if let problem {
+                    alertWords = problem
+                    alerting = true
+                } else {
+                    alerting = false
+                }
+            }
+            .onChange(of: alerting) {
+                if !alerting {
+                    trouble = nil
+                    model.forgetListingsError()
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Rab.background.ignoresSafeArea())
             .navigationTitle("My items")

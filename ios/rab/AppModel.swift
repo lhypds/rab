@@ -184,6 +184,11 @@ final class AppModel {
         }
     }
 
+    /// The failure has been read: it is not said again until asking fails again.
+    func forgetListingsError() {
+        listingsError = nil
+    }
+
     /// Deletes one of the user's items from rab, and the copy of it this phone
     /// kept from when it was photographed here.
     func delete(_ listing: Listing) async throws {

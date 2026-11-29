@@ -23,6 +23,8 @@ struct SignInView: View {
     @State private var codeSent = false
     @State private var busy = false
     @State private var error: String?
+    /// What is wrong with the server's address: said under its field.
+    @State private var serverError: String?
     /// The server's address is asked for only by somebody who wants to change it.
     @State private var showingServer = false
     @FocusState private var focus: Field?
@@ -179,11 +181,20 @@ struct SignInView: View {
                     .onChange(of: model.server) {
                         checked = false
                         creating = false
+                        serverError = nil
                     }
                     .compactRow()
                     .background(Color.white, in: RoundedRectangle(cornerRadius: Compact.corner))
                     // Close under its own label: nearer than two boxes stand.
                     .padding(.top, 4 - Self.gap)
+                // What is wrong with the address, small, close under the field.
+                if let serverError {
+                    Text(serverError)
+                        .font(Compact.small)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, Compact.inset)
+                        .padding(.top, 4 - Self.gap)
+                }
             }
         }
         .font(Compact.font)
@@ -202,6 +213,7 @@ struct SignInView: View {
         guard ready else { return }
         busy = true
         error = nil
+        serverError = nil
         Task {
             defer { busy = false }
             do {
@@ -219,8 +231,19 @@ struct SignInView: View {
                     try await model.signIn(username: username, password: password, creating: creating, email: email, code: code)
                 }
             } catch {
-                self.error = error.localizedDescription
+                fail(error)
             }
+        }
+    }
+
+    /// Says what went wrong: an address that is not one under the server's
+    /// field, which is opened for it; anything else under the button.
+    private func fail(_ error: Error) {
+        if let fault = error as? APIError, fault.code == "BAD_SERVER" {
+            serverError = fault.message
+            showingServer = true
+        } else {
+            self.error = error.localizedDescription
         }
     }
 
@@ -229,6 +252,7 @@ struct SignInView: View {
         guard !busy else { return }
         busy = true
         error = nil
+        serverError = nil
         Task {
             defer { busy = false }
             do {
@@ -236,7 +260,7 @@ struct SignInView: View {
                 code = ""
                 focus = .code
             } catch {
-                self.error = error.localizedDescription
+                fail(error)
             }
         }
     }
