@@ -96,10 +96,10 @@ export const ADULT_CATEGORIES = ["adult"];
 
 // What the categories are about, across the three kinds of them: a theme takes
 // the thing, the place and the work that go together — the instrument, the
-// room to play it in and the person who teaches it. They overlap: a category
+// room to play it in and the person who plays it. They overlap: a category
 // is in every theme it belongs to. The words for them are under `group.*`.
 export const CATEGORY_GROUPS = {
-  music: ["musical-instrument", "audio", "music-studio", "music", "teaching"],
+  music: ["musical-instrument", "audio", "music-studio", "music"],
   filming: ["camera", "video-camera", "drone", "audio", "studio", "photography", "videography"],
   travel: ["car", "bike", "binoculars", "home", "parking", "driver", "guide", "translation", "delivery"],
   outdoor: ["bike", "drone", "binoculars", "camping", "sports", "clothing", "fitness", "guide"],

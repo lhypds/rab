@@ -221,6 +221,7 @@
     "category": "分类",
     "categoryNone": "不分类",
     "categorySpotHint": "据点的主要分类。当包含多个品类的项目时，可以选择「不分类」。",
+    "categoryTidyHint": "系统有时会自动进行分类整理。",
     "uncategorized": "物品",
     "categorySearch": "搜索分类",
     "categoryNoMatch": "没有匹配的分类",

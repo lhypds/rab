@@ -224,6 +224,7 @@
     "category": "Category",
     "categoryNone": "No category",
     "categorySpotHint": "The spot's main category. When it holds items of several categories, you can choose \"No category\".",
+    "categoryTidyHint": "The site may sometimes tidy categories automatically.",
     "uncategorized": "Item",
     "categorySearch": "Search categories",
     "categoryNoMatch": "No matching category",

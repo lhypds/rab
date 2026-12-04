@@ -1826,6 +1826,8 @@ export default function ItemModal({ isOpen, item: given = null, bulk = null, cal
                   {/* An item is in one category; a page may hold items of
                       several, and so may be left in none. */}
                   {fields.spot && <span className={styles.hint}>{t("item.categorySpotHint")}</span>}
+                  {/* A new listing's category may later be tidied by the site. */}
+                  {!editing && <span className={styles.hint}>{t("item.categoryTidyHint")}</span>}
                 </div>
                 </Part>
 
