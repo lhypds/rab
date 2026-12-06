@@ -7,8 +7,10 @@ import "@fontsource/fira-code/700.css";
 import "./i18n/index.js";
 import "./styles.css";
 import { listenForSave } from "./utils/save.js";
+import { track } from "./track.js";
 
 listenForSave();
+track("open");
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

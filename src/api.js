@@ -1,4 +1,5 @@
 import i18n from "./i18n/index.js";
+import { track } from "./track.js";
 
 const tokenKey = "rab:session-token";
 
@@ -128,12 +129,19 @@ async function request(path, options = {}) {
 const send = (method, path, body, options) =>
   request(path, { method, ...(body === undefined ? null : { body: JSON.stringify(body) }), ...options });
 const name = (username) => encodeURIComponent(username);
+// Reports an action to usage tracking once its request has succeeded; the
+// answer passes through untouched.
+const tracked = (promise, action, info) =>
+  promise.then((result) => {
+    track(action, info);
+    return result;
+  });
 
 /* ------------------------------------------------------------------ account */
 
 export const getSession = () => request("/api/session");
 export const checkUsername = (username) => send("POST", "/api/username", { username });
-export const login = (username, password) => send("POST", "/api/login", { username, password }).then(keepSession);
+export const login = (username, password) => tracked(send("POST", "/api/login", { username, password }).then(keepSession), "login");
 // What opening an account takes on this server: { email } — whether it asks
 // for an address and a code mailed there.
 export const signupRules = () => request("/api/signup");
@@ -142,7 +150,7 @@ export const signupRules = () => request("/api/signup");
 export const sendSignupCode = (username, password, email, lang) =>
   send("POST", "/api/users/code", { username, password, email, lang });
 export const createUser = (username, password, email, code) =>
-  send("POST", "/api/users", { username, password, email, code }).then(keepSession);
+  tracked(send("POST", "/api/users", { username, password, email, code }).then(keepSession), "signup");
 export const logout = () => send("POST", "/api/logout").finally(dropSession);
 export const getUser = (username) => request(`/api/users/${name(username)}`);
 export const getMine = () => request("/api/mine");
@@ -169,7 +177,7 @@ export const setBirthdate = (birthdate) => send("PUT", "/api/account/birthdate",
 // What people are looking for ("I need"), rather than offering.
 export const getRequests = (options) => request("/api/requests", options);
 export const getRequest = (id, options) => request(`/api/requests/${name(id)}`, options);
-export const createRequest = (wanted) => send("POST", "/api/requests", wanted);
+export const createRequest = (wanted) => tracked(send("POST", "/api/requests", wanted), "create_request");
 export const updateRequest = (id, wanted) => send("PUT", `/api/requests/${name(id)}`, wanted);
 export const deleteRequest = (id) => send("DELETE", `/api/requests/${name(id)}`);
 
@@ -187,13 +195,13 @@ export const getItemsAt = ({ latitude, longitude }, bbox, options) =>
   );
 export const searchItems = (query, options) => request(`/api/search?q=${encodeURIComponent(query)}`, options);
 export const getItem = (id, options) => request(`/api/items/${name(id)}`, options);
-export const createItem = (item) => send("POST", "/api/items", item);
+export const createItem = (item) => tracked(send("POST", "/api/items", item), "create_item");
 export const updateItem = (id, item) => send("PATCH", `/api/items/${name(id)}`, item);
-export const deleteItem = (id) => send("DELETE", `/api/items/${name(id)}`);
+export const deleteItem = (id) => tracked(send("DELETE", `/api/items/${name(id)}`), "delete_item");
 // The items the signed-in account has kept to come back to, and one of them
 // kept (`on`) or let go of.
 export const getBookmarks = () => request("/api/bookmarks");
-export const setBookmark = (id, on) => send("PUT", `/api/items/${name(id)}/bookmark`, { on });
+export const setBookmark = (id, on) => tracked(send("PUT", `/api/items/${name(id)}/bookmark`, { on }), "bookmark", { on: Boolean(on) });
 // What is sent to the administrator about an item, each a message in the
 // sender's conversation with them: asking for one listed for somebody else to
 // be deleted, and saying what is wrong with one (`reason` is the kind).
@@ -232,7 +240,10 @@ export const describeRequest = (title, lang) => send("POST", "/api/describe-requ
 // where } — where the reader stands, each item with how far it is from there),
 // for one of them to be chosen: the answer's `item` is then its id.
 export const ask = (question, lang, view, history, seen, options) =>
-  send("POST", "/api/ask", { question, lang, view, history, seen: seen?.items ?? [], narrowed: Boolean(seen?.narrowed), where: seen?.where ?? null }, { timeoutMs: 60 * 1000, ...options });
+  tracked(
+    send("POST", "/api/ask", { question, lang, view, history, seen: seen?.items ?? [], narrowed: Boolean(seen?.narrowed), where: seen?.where ?? null }, { timeoutMs: 60 * 1000, ...options }),
+    "ask_ai",
+  );
 // The signed-in account's own places, to put an item at.
 // `shared` asks for the public account's instead: the places somebody else's
 // things are at, which anybody signed in may choose from and add to.
@@ -247,8 +258,9 @@ export const setDays = (id, change) => send("PUT", `/api/items/${name(id)}/days`
 
 /* ----------------------------------------------------------------- bookings */
 
-export const requestBooking = (id, booking) => send("POST", `/api/items/${name(id)}/bookings`, booking);
-export const setBookingStatus = (bookingId, status) => send("PATCH", `/api/bookings/${bookingId}`, { status });
+export const requestBooking = (id, booking) => tracked(send("POST", `/api/items/${name(id)}/bookings`, booking), "request_booking");
+export const setBookingStatus = (bookingId, status) =>
+  tracked(send("PATCH", `/api/bookings/${bookingId}`, { status }), "set_booking_status", { status });
 // Asking the owner to call a booking off, with a word about why — and, from
 // the owner, the no to that.
 export const askToCancel = (bookingId, note) => send("PATCH", `/api/bookings/${bookingId}`, { cancelRequest: true, note });
@@ -268,5 +280,5 @@ export const getConversation = (username, options) => request(`/api/messages/${n
 // `requestId` is the request ("I need") the exchange was opened from, where
 // it was: the server then says which, ahead of the first thing written.
 export const sendMessage = (username, body, requestId = null) =>
-  send("POST", `/api/messages/${name(username)}`, { body, ...(requestId ? { requestId } : null) });
+  tracked(send("POST", `/api/messages/${name(username)}`, { body, ...(requestId ? { requestId } : null) }), "send_message");
 export const deleteConversation = (username) => send("DELETE", `/api/messages/${name(username)}`);
