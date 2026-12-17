@@ -33,6 +33,12 @@ timetable — the time from and until, and asks; nothing is charged — the owne
 pickup by message. The same page is where either side comes back to see where a rental
 stands.
 
+On their own item's page the owner gets the same card, with "Add booking" for the
+button and a note for the message: what they add is a **record** of a booking made some
+other way. It is confirmed as it is made and takes the days like any confirmed booking
+(turning down requests that overlap it), may stand on a closed day, tells nobody, and is
+not in anybody's rentals or reviews. It is only ever taken back, by cancelling it.
+
 The box in the middle of the top bar searches what is out for rent by name. The envelope
 is messages: one conversation per person, with every booking request, confirmation,
 refusal and cancellation arriving in it as a line of its own. "My items" is what you

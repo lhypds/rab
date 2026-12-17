@@ -219,6 +219,11 @@ export default function ItemView({
   }, []);
 
   const mine = item.mine;
+  // Its owner reads what is booked apart from what is asked: the confirmed
+  // bookings in a list of their own (with the records they added), and the
+  // requests — waiting, turned down, called off — under them.
+  const confirmedBookings = mine ? bookings.filter((booking) => booking.status === "confirmed") : [];
+  const listed = mine ? bookings.filter((booking) => !booking.record && booking.status !== "confirmed") : bookings;
   const bySlot = item.mode === "time";
   // Booked by asking: no calendar and no request — the card says how the
   // owner is reached, and the two sides arrange it themselves.
@@ -309,7 +314,7 @@ export default function ItemView({
 
   async function book(event) {
     event.preventDefault();
-    if (preview || mine) return;
+    if (preview) return;
     if (!viewer) return onSignIn?.();
     if (!selection || !ready || busy) return;
     setBusy(true);
@@ -1013,16 +1018,22 @@ export default function ItemView({
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   placeholder={
-                    shared || !item.owner ? t("booking.notePlaceholderShared") : t("booking.notePlaceholder", { name: formatUsername(item.owner) })
+                    mine
+                      ? t("booking.recordNote")
+                      : shared || !item.owner
+                        ? t("booking.notePlaceholderShared")
+                        : t("booking.notePlaceholder", { name: formatUsername(item.owner) })
                   }
                   maxLength={NOTE_MAX}
                   rows={2}
                   minHeight={56}
                 />
-                <button type="submit" className="primary-button" disabled={busy || !ready || preview || mine}>
-                  {viewer || preview ? t("booking.request") : t("booking.signIn")}
+                <button type="submit" className="primary-button" disabled={busy || !ready || preview}>
+                  {mine ? t("booking.record") : viewer || preview ? t("booking.request") : t("booking.signIn")}
                 </button>
-                <p className={styles.small}>{t("booking.explain")}</p>
+                {/* Its owner does not ask: what they add is written down
+                    as taken, and nobody is told. */}
+                <p className={styles.small}>{t(mine ? "booking.recordExplain" : "booking.explain")}</p>
                 {/* And what is being agreed to about calling it off, under
                     a label of its own. */}
                 <div className={styles.policy}>
@@ -1054,7 +1065,7 @@ export default function ItemView({
               </div>
               {removal}
               {/* Where there is no request form above to say it in. */}
-              {(mine || inquiry || item.spot || !item.active) && formError && <p className="form-message error">{formError}</p>}
+              {(inquiry || item.spot || !item.active) && formError && <p className="form-message error">{formError}</p>}
             </div>
           )}
         </aside>
@@ -1176,21 +1187,40 @@ export default function ItemView({
           {/* ---------------------------------------------------- status */}
           {/* Booked by asking, there are no requests to list — unless some
               were made before it was turned to that. */}
-          {!preview && (!inquiry || bookings.length > 0) && (
+          {/* For its owner, first what is booked: every confirmed booking,
+              those they added themselves among them. */}
+          {!preview && mine && !inquiry && (
+            <>
+              <div className="part-heading">
+                <h2>{t("booking.list")}</h2>
+                {confirmedBookings.length > 0 && <span>{confirmedBookings.length}</span>}
+              </div>
+              {confirmedBookings.length === 0 ? (
+                <p className="part-note">{t("booking.listEmpty")}</p>
+              ) : (
+                <ul className="row-list">
+                  {confirmedBookings.map((booking) => (
+                    <BookingRow key={booking.id} booking={booking} about="dates" onChange={onBookingChange} onMessage={onMessage} />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          {!preview && (!inquiry || listed.length > 0) && (
             <>
               <div className="part-heading">
                 <h2>{mine ? t("booking.requests") : t("booking.yours")}</h2>
-                {bookings.length > 0 && <span>{bookings.length}</span>}
+                {listed.length > 0 && <span>{listed.length}</span>}
               </div>
               {!viewer ? (
                 <p className="part-note">
                   <Link to={signInPath}>{t("header.signIn")}</Link> {t("booking.signedOut")}
                 </p>
-              ) : bookings.length === 0 ? (
+              ) : listed.length === 0 ? (
                 <p className="part-note">{mine ? t("booking.requestsEmpty") : t("booking.yoursEmpty")}</p>
               ) : (
                 <ul className="row-list">
-                  {bookings.map((booking) => (
+                  {listed.map((booking) => (
                     <BookingRow
                       key={booking.id}
                       booking={booking}

@@ -194,7 +194,8 @@ export function BookingRow({ booking, about = "item", onChange, onMessage }) {
   const dates = bookingWhen(booking, i18n.language);
   const total = formatPrice(booking.total, booking.currency, i18n.language);
   // Who is at the other end of it, from where the reader stands.
-  const other = booking.owned ? booking.renter : booking.owner;
+  // A record, written down by the owner, has nobody at the other end.
+  const other = booking.record ? null : booking.owned ? booking.renter : booking.owner;
   const open = booking.status === "pending" || booking.status === "confirmed";
 
   async function set(status) {
@@ -260,6 +261,7 @@ export function BookingRow({ booking, about = "item", onChange, onMessage }) {
               what the booking still is, and after it. */}
           <span className="row-statuses">
             <span className={`status status-${booking.status}`}>{t(`booking.status.${booking.status}`)}</span>
+            {booking.record && <span className="status status-off">{t("booking.recordTag")}</span>}
             {booking.cancelRequested && <span className="status status-pending">{t("cancel.asked")}</span>}
           </span>
           <span className="row-actions">

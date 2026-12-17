@@ -475,7 +475,14 @@
     },
     "timeSearch": "時刻を入力",
     "timeNoMatch": "該当する時刻がありません",
-    "notePlaceholderShared": "メッセージ（任意）"
+    "notePlaceholderShared": "メッセージ（任意）",
+    "record": "予約を追加",
+    "recordNote": "メモ（任意）",
+    "recordExplain": "記録として追加され、その時間がすぐに埋まります。誰にも通知されません。",
+    "recorded": "予約を追加しました",
+    "recordTag": "記録",
+    "list": "予約一覧",
+    "listEmpty": "確定した予約はまだありません。"
   },
   "mine": {
     "title": "マイページ",

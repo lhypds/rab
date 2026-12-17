@@ -1507,6 +1507,7 @@ function servedBooking(booking) {
     currency: booking.currency,
     note: booking.note,
     status: booking.status,
+    record: booking.record === true,
     slots: booking.slots ?? null,
     cancel: booking.cancel ?? { mode: "any" },
     // Whether whoever made it has asked the owner to call it off.
@@ -1547,7 +1548,8 @@ export const getBooking = (id) => servedBooking(bookingsById.get(id) ?? null);
 export const getBookingsForItem = (itemId) => bookingsWhere((booking) => booking.itemId === itemId);
 export const getBookingsForItemByRenter = (itemId, renterId) =>
   bookingsWhere((booking) => booking.itemId === itemId && booking.renterId === renterId, 50);
-export const getBookingsByRenter = (renterId) => bookingsWhere((booking) => booking.renterId === renterId);
+export const getBookingsByRenter = (renterId) =>
+  bookingsWhere((booking) => booking.renterId === renterId && !booking.record);
 export const getBookingsForOwner = (ownerId) => bookingsWhere((booking) => booking.ownerId === ownerId);
 
 // The days that are taken, which is all a stranger is told: no names, no notes.
@@ -1607,6 +1609,7 @@ export function createBooking({
   slots = null,
   startTime = null,
   endTime = null,
+  record = false,
 }) {
   const item = itemsById.get(itemId);
   if (!item) throw new Error(`no such item: ${itemId}`);
@@ -1623,7 +1626,10 @@ export function createBooking({
     total,
     currency,
     note: note || null,
-    status: "pending",
+    // Written down by its owner rather than asked for (see the booking
+    // route): confirmed from the start, between the owner and nobody else.
+    ...(record ? { record: true } : null),
+    status: record ? "confirmed" : "pending",
     slots,
     // The item's rule for calling a booking off, as it stood when this one
     // was asked for: changing the rule afterwards does not change what was
@@ -1698,7 +1704,8 @@ export function setReview(id, userId, { rating, itemRating = null, comment }) {
 export function getBookingsToReview(userId) {
   return bookingsWhere((booking) => {
     const side = sideOf(booking, userId);
-    return Boolean(side) && booking.status === "confirmed" && !booking.reviews?.[side];
+    // A record has nobody on its other side to rate.
+    return Boolean(side) && !booking.record && booking.status === "confirmed" && !booking.reviews?.[side];
   });
 }
 

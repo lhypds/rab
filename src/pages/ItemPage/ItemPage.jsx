@@ -89,7 +89,7 @@ export default function ItemPage({ id }) {
   async function book(request) {
     try {
       keep(await api.requestBooking(item.id, request));
-      showToast(t("booking.requested"), 2400);
+      showToast(t(item.mine ? "booking.recorded" : "booking.requested"), 2400);
     } catch (requestError) {
       // Somebody else got there first: the calendar on screen is out of date.
       if (requestError.code === "DAYS_UNAVAILABLE") load();

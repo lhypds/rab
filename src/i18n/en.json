@@ -484,7 +484,14 @@
     },
     "timeSearch": "Type a time",
     "timeNoMatch": "No such time",
-    "notePlaceholderShared": "A note (optional)"
+    "notePlaceholderShared": "A note (optional)",
+    "record": "Add booking",
+    "recordNote": "Note (optional)",
+    "recordExplain": "Added as a record: it takes the time straight away and nobody is notified.",
+    "recorded": "Booking added",
+    "recordTag": "Record",
+    "list": "Bookings",
+    "listEmpty": "No confirmed bookings yet."
   },
   "mine": {
     "title": "Mine",

@@ -1454,6 +1454,7 @@ function removeItem(item) {
     for (const booking of getBookingsForItem(item.id)) {
       if (booking.status !== "pending" && booking.status !== "confirmed") continue;
       setBookingStatus(booking.id, "cancelled");
+      if (booking.record) continue;
       // Said by the account the booking was made with, which for an item
       // since made somebody else's is not the one it is under now.
       createMessage(booking.ownerId, booking.renterId, "", { kind: "cancelled", bookingId: booking.id });
@@ -1565,7 +1566,7 @@ function bookingFor(viewer, booking) {
   const { renterId, ownerId, reviewedBy, ...rest } = booking;
   const owned = ownerId === viewer.id;
   // `reviewed`: whether the reader has already said how the other side was.
-  return { ...rest, mine: renterId === viewer.id, owned, reviewed: reviewedBy[owned ? "owner" : "renter"] };
+  return { ...rest, mine: renterId === viewer.id && !booking.record, owned, reviewed: reviewedBy[owned ? "owner" : "renter"] };
 }
 
 // Whether a booking is complete: the owner said yes to it and its time has
@@ -1589,8 +1590,11 @@ function bookingEnded(booking) {
 app.post("/api/items/:id/bookings", requireSession, (req, res) => {
   const item = getItem(req.params.id);
   if (!item) return res.status(404).json({ error: "No such item", code: "ITEM_NOT_FOUND" });
-  if (item.ownerId === req.user.id) return res.status(400).json({ error: "You cannot rent your own item" });
-  if (!item.active) return res.status(409).json({ error: "This item is not available", code: "ITEM_INACTIVE" });
+  // Its owner does not ask for it: what they add is a record — a booking
+  // made some other way, written down so the calendar shows it taken. It is
+  // confirmed as it is made, tells nobody, and may be made while unpublished.
+  const record = item.ownerId === req.user.id;
+  if (!item.active && !record) return res.status(409).json({ error: "This item is not available", code: "ITEM_INACTIVE" });
   // Booked by asking, it is arranged with its owner and not requested here.
   if (item.mode === "inquiry") {
     return res.status(409).json({ error: "This item is booked by contacting its owner", code: "INQUIRY_ONLY" });
@@ -1659,13 +1663,15 @@ app.post("/api/items/:id/bookings", requireSession, (req, res) => {
       // A day can be had where the owner's entry for it says so, and where
       // there is none, where the rule for days has it. (By the time, the rule
       // is already in the hours the day was found to have.)
+      // The owner knows their own closed days: a record may stand on one.
       const shut = (day) => {
+        if (record) return false;
         const entry = overrides.get(day);
         return entry ? entry.available === false : !bySlot && !openByRule(item, day);
       };
       if (days.some(shut)) return { code: "DAYS_UNAVAILABLE" };
       if (overlapping(item.id, "confirmed", start, end, { slots }).length > 0) return { code: "DAYS_UNAVAILABLE" };
-      if (hasOwnOverlap(item.id, req.user.id, start, end, slots)) return { code: "ALREADY_REQUESTED" };
+      if (!record && hasOwnOverlap(item.id, req.user.id, start, end, slots)) return { code: "ALREADY_REQUESTED" };
       // What it comes to — or null, where any part of it has no price said.
       const parts = bySlot ? slots.map((slot) => slot.price) : days.map((day) => overrides.get(day)?.price ?? dayPrice(item, day));
       const total = parts.some((part) => part == null) ? null : parts.reduce((sum, part) => sum + part, 0);
@@ -1681,7 +1687,17 @@ app.post("/api/items/:id/bookings", requireSession, (req, res) => {
         slots,
         startTime,
         endTime,
+        record,
       });
+      // A record takes its days as confirming does, and turns down what was
+      // asked for them.
+      if (record) {
+        for (const rival of overlapping(item.id, "pending", start, end, { exceptId: created.id, slots })) {
+          setBookingStatus(rival.id, "declined");
+          createMessage(req.user.id, rival.renterId, "", { kind: "declined", bookingId: rival.id });
+        }
+        return { created };
+      }
       // The request is also a line in the conversation with the owner, which is
       // what puts the dot on their envelope.
       createMessage(req.user.id, item.ownerId, created.note ?? "", { kind: "request", bookingId: created.id });
@@ -1709,6 +1725,15 @@ app.patch("/api/bookings/:id", requireSession, (req, res) => {
   const isOwner = booking.ownerId === req.user.id;
   const isRenter = booking.renterId === req.user.id;
   if (!isOwner && !isRenter) return res.status(404).json({ error: "No such booking" });
+
+  // The owner's own record of a booking is only ever taken back, and there is
+  // nobody to tell.
+  if (booking.record) {
+    if (req.body?.status !== "cancelled" || booking.status !== "confirmed") {
+      return res.status(409).json({ error: "That booking cannot be changed that way", code: "BAD_STATUS" });
+    }
+    return res.json({ booking: bookingFor(req.user, setBookingStatus(booking.id, "cancelled")) });
+  }
 
   // Asking to be let out of a booking, and the owner's no to that. Whoever
   // made a confirmed booking may ask, with a word about why; the owner, who is
@@ -1800,7 +1825,7 @@ app.get("/api/reviews/pending", requireSession, (req, res) => {
 app.post("/api/bookings/:id/review", requireSession, (req, res) => {
   const id = Number(req.params.id);
   const booking = Number.isSafeInteger(id) ? getBooking(id) : null;
-  if (!booking || (booking.ownerId !== req.user.id && booking.renterId !== req.user.id)) {
+  if (!booking || booking.record || (booking.ownerId !== req.user.id && booking.renterId !== req.user.id)) {
     return res.status(404).json({ error: "No such booking" });
   }
   if (!bookingEnded(booking)) {

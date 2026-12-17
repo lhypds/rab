@@ -224,8 +224,8 @@ export default function Calendar({
     const drag = { anchor: day, moved: false, down: true };
     dragRef.current = drag;
     const stop = () => {
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
       drag.down = false;
       // The click that ends a drag comes straight after this, and is the
       // drag's and not a press (see the day's onClick); after it, forgotten.
@@ -233,8 +233,11 @@ export default function Calendar({
         if (dragRef.current === drag) dragRef.current = null;
       }, 0);
     };
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
+    // Heard on the way down, before anything can stop it: a sheet (see
+    // Modal) stops every pointer event that comes up out of it, and a drag
+    // in one would otherwise never hear it end.
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", stop, true);
   }
 
   function dragMove(event) {

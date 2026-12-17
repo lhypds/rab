@@ -475,7 +475,14 @@
     },
     "timeSearch": "输入时间",
     "timeNoMatch": "没有这个时间",
-    "notePlaceholderShared": "留言（可不填）"
+    "notePlaceholderShared": "留言（可不填）",
+    "record": "添加预订",
+    "recordNote": "备注（可选）",
+    "recordExplain": "作为记录添加，直接占用这段时间，不会通知任何人。",
+    "recorded": "已添加预订",
+    "recordTag": "记录",
+    "list": "预订列表",
+    "listEmpty": "还没有确定的预订。"
   },
   "mine": {
     "title": "我的",
