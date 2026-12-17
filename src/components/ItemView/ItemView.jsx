@@ -277,8 +277,8 @@ export default function ItemView({
       ? formatPrice(lowToday, item.currency, lang)
       : `${formatPrice(lowToday, item.currency, lang)}–${formatPrice(highToday, item.currency, lang).replace(/^[^\d]+/, "")}`;
   const price = useMemo(
-    () => (bySlot ? null : quote(item, calendar, bookings, selection)),
-    [bySlot, item, calendar, bookings, selection],
+    () => (bySlot ? null : quote(item, calendar, bookings, selection, mine && calendar?.since ? calendar.since : undefined)),
+    [bySlot, item, calendar, bookings, selection, mine],
   );
   const slots = bySlot && selection ? slotStates(item, states, selection.start) : [];
   // The one day whose hours the timetable shows, where there is one: a day has
@@ -870,6 +870,8 @@ export default function ItemView({
             // says who can see it. A spot's are only read, one at a time.
             onSelect={select}
             single={item.spot}
+            // Its owner writes down bookings, days gone by included.
+            past={mine && !item.spot}
           />
           {/* By the time, what the prices on the squares above are for: one stretch of the item's pricing unit. */}
           {bySlot && !item.spot && <p className={`${styles.small} ${styles.tip}`}>{t("calendar.unit", { unit: unitName(priceUnitOf(item), t) })}</p>}
@@ -1200,7 +1202,14 @@ export default function ItemView({
               ) : (
                 <ul className="row-list">
                   {confirmedBookings.map((booking) => (
-                    <BookingRow key={booking.id} booking={booking} about="dates" onChange={onBookingChange} onMessage={onMessage} />
+                    <BookingRow
+                      key={booking.id}
+                      booking={booking}
+                      about="dates"
+                      editTotal
+                      onChange={onBookingChange}
+                      onMessage={onMessage}
+                    />
                   ))}
                 </ul>
               )}

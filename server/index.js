@@ -78,6 +78,7 @@ const {
   saveSession,
   searchItems,
   setBookingStatus,
+  setActualTotal,
   setBookmark,
   setCancelRequest,
   setReview,
@@ -1175,8 +1176,12 @@ function itemAnswer(item, viewer) {
     calendar: {
       from,
       until: addDays(from, CALENDAR_DAYS),
+      // Its owner may write down a booking on a day gone by, as far back as
+      // the calendar reaches ahead (see the booking route): they are told
+      // where that starts, and what is taken from there.
+      ...(mine ? { since: addDays(from, -CALENDAR_DAYS) } : null),
       days: getDays(item.id, from),
-      taken: getTaken(item.id, from),
+      taken: getTaken(item.id, mine ? addDays(from, -CALENDAR_DAYS) : from),
     },
     bookings: (!viewer
       ? []
@@ -1605,7 +1610,9 @@ app.post("/api/items/:id/bookings", requireSession, (req, res) => {
   const end = bySlot ? start : req.body?.end;
   if (!isDay(start) || !isDay(end) || start > end) return res.status(400).json({ error: "Invalid dates" });
   const from = earliestDay();
-  if (start < from || end > addDays(from, CALENDAR_DAYS)) {
+  // A record may be of days gone by, as far back as the calendar reaches ahead.
+  const first = record ? addDays(from, -CALENDAR_DAYS) : from;
+  if (start < first || end > addDays(from, CALENDAR_DAYS)) {
     return res.status(400).json({ error: "Those dates are outside the calendar" });
   }
   const days = daysBetween(start, end);
@@ -1725,6 +1732,19 @@ app.patch("/api/bookings/:id", requireSession, (req, res) => {
   const isOwner = booking.ownerId === req.user.id;
   const isRenter = booking.renterId === req.user.id;
   if (!isOwner && !isRenter) return res.status(404).json({ error: "No such booking" });
+
+  // What a confirmed booking actually came to, said by its owner: a figure,
+  // or nothing to go back to the price it was made at. Nobody is told.
+  if ("actualTotal" in (req.body ?? {})) {
+    if (!isOwner || booking.status !== "confirmed") {
+      return res.status(409).json({ error: "That booking cannot be changed that way", code: "BAD_STATUS" });
+    }
+    const raw = req.body.actualTotal;
+    const amount = parsePrice(raw);
+    if (amount === null && raw !== null && raw !== "") return res.status(400).json({ error: "Invalid amount" });
+    const updated = setActualTotal(booking.id, amount === null ? null : roundPrice(amount, booking.currency));
+    return res.json({ booking: bookingFor(req.user, updated) });
+  }
 
   // The owner's own record of a booking is only ever taken back, and there is
   // nobody to tell.

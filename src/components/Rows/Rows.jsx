@@ -179,7 +179,7 @@ export function ItemCard({ item, showPublished = false, onPress, picked = false,
 // `about` says what the row leads with. In a list across items it is the item;
 // on the item's own page that would be the same name on every row, so there it
 // is the dates.
-export function BookingRow({ booking, about = "item", onChange, onMessage }) {
+export function BookingRow({ booking, about = "item", editTotal = false, onChange, onMessage }) {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   // The sheet for asking the owner to call the booking off, where its rule no
@@ -192,7 +192,46 @@ export function BookingRow({ booking, about = "item", onChange, onMessage }) {
   const [rating, setRating] = useState(false);
   const rateable = bookingEnded(booking) && !booking.reviewed;
   const dates = bookingWhen(booking, i18n.language);
-  const total = formatPrice(booking.total, booking.currency, i18n.language);
+  // The sheet for saying what it actually came to (`editTotal`, the owner's
+  // list of what is booked), and the figure being typed into it.
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState("");
+  // What it was priced at — struck through, where its owner has since said
+  // it actually came to something else, which then stands after it.
+  const priced = formatPrice(booking.total, booking.currency, i18n.language);
+  const actual = booking.actualTotal != null && booking.actualTotal !== booking.total;
+  const canEditTotal = editTotal && booking.owned && booking.status === "confirmed";
+  const total =
+    priced || actual || canEditTotal ? (
+      <span className="row-total">
+        {actual ? (
+          <>
+            {priced && <s>{priced}</s>}
+            {priced && " "}
+            {formatPrice(booking.actualTotal, booking.currency, i18n.language)}
+          </>
+        ) : (
+          priced
+        )}
+        {canEditTotal && (
+          <button
+            type="button"
+            className="row-edit"
+            aria-label={t("booking.editTotal")}
+            title={t("booking.editTotal")}
+            onClick={() => {
+              setAmount(String(booking.actualTotal ?? booking.total ?? ""));
+              setEditing(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20l1-5L16 4l4 4L9 19z" />
+              <path d="M14 6l4 4" />
+            </svg>
+          </button>
+        )}
+      </span>
+    ) : null;
   // Who is at the other end of it, from where the reader stands.
   // A record, written down by the owner, has nobody at the other end.
   const other = booking.record ? null : booking.owned ? booking.renter : booking.owner;
@@ -226,6 +265,7 @@ export function BookingRow({ booking, about = "item", onChange, onMessage }) {
       onChange?.(data.booking);
       setAsking(false);
       setWhy("");
+      setEditing(false);
     } catch (error) {
       showToast(error.message, 2400);
     } finally {
@@ -354,6 +394,42 @@ export function BookingRow({ booking, about = "item", onChange, onMessage }) {
             </button>
             <button type="submit" className="primary-button" disabled={busy}>
               {t("cancel.askSend")}
+            </button>
+          </div>
+        </form>
+      </Modal>
+      {/* What it actually came to: a figure, or nothing to go back to what
+          it was priced at. */}
+      <Modal isOpen={editing} title={t("booking.editTotal")} onClose={busy ? undefined : () => setEditing(false)} closeOnOverlay>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const typed = amount.trim();
+            send(() => api.setActualTotal(booking.id, typed === "" ? null : Number(typed)));
+          }}
+        >
+          <div className="field">
+            {priced && <p className="part-note">{t("booking.pricedAt", { price: priced })}</p>}
+            <input
+              type="number"
+              className="text-input mono"
+              value={amount}
+              min={0}
+              step="any"
+              inputMode="decimal"
+              aria-label={t("booking.actualTotal")}
+              placeholder={t("booking.actualTotal")}
+              onChange={(event) => setAmount(event.target.value)}
+              autoFocus
+            />
+            <p className="part-note">{t("booking.actualTotalNote")}</p>
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="outline-button" onClick={() => setEditing(false)} disabled={busy}>
+              {t("common.cancel")}
+            </button>
+            <button type="submit" className="primary-button" disabled={busy}>
+              {t("common.save")}
             </button>
           </div>
         </form>

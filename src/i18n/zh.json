@@ -482,7 +482,11 @@
     "recorded": "已添加预订",
     "recordTag": "记录",
     "list": "预订列表",
-    "listEmpty": "还没有确定的预订。"
+    "listEmpty": "还没有确定的预订。",
+    "editTotal": "编辑实际金额",
+    "actualTotal": "实际金额",
+    "actualTotalNote": "留空则恢复为原金额。",
+    "pricedAt": "原金额：{{price}}"
   },
   "mine": {
     "title": "我的",

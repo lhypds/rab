@@ -261,6 +261,9 @@ export const setDays = (id, change) => send("PUT", `/api/items/${name(id)}/days`
 export const requestBooking = (id, booking) => tracked(send("POST", `/api/items/${name(id)}/bookings`, booking), "request_booking");
 export const setBookingStatus = (bookingId, status) =>
   tracked(send("PATCH", `/api/bookings/${bookingId}`, { status }), "set_booking_status", { status });
+// What a confirmed booking actually came to, said by its owner — null to go
+// back to the price it was made at.
+export const setActualTotal = (bookingId, actualTotal) => send("PATCH", `/api/bookings/${bookingId}`, { actualTotal });
 // Asking the owner to call a booking off, with a word about why — and, from
 // the owner, the no to that.
 export const askToCancel = (bookingId, note) => send("PATCH", `/api/bookings/${bookingId}`, { cancelRequest: true, note });

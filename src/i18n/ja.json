@@ -482,7 +482,11 @@
     "recorded": "予約を追加しました",
     "recordTag": "記録",
     "list": "予約一覧",
-    "listEmpty": "確定した予約はまだありません。"
+    "listEmpty": "確定した予約はまだありません。",
+    "editTotal": "実際の金額を編集",
+    "actualTotal": "実際の金額",
+    "actualTotalNote": "空欄にすると元の金額に戻ります。",
+    "pricedAt": "元の金額：{{price}}"
   },
   "mine": {
     "title": "マイページ",

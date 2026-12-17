@@ -1321,6 +1321,36 @@ a {
   line-height: 12px;
 }
 
+/* A booking's price, and where its owner has said what it actually came to,
+   the price struck through before that figure — and the pencil for saying it. */
+.row-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.row-edit {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.row-edit:hover {
+  color: var(--ink);
+}
+
+.row-edit svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .row-side {
   position: relative;
   z-index: 1;

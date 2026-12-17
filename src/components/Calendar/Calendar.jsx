@@ -54,9 +54,12 @@ export function slotStates(item, states, day) {
 
 // What a day comes to for somebody looking at it: whether anything of it can
 // still be had, and the figure to put on its square.
-export function reading(item, states, calendar, day) {
+//
+// `first` is the first day that can be picked: today, or — for an owner
+// writing down a booking — as far back as the calendar says (`since`).
+export function reading(item, states, calendar, day, first = today()) {
   const state = states.get(day) ?? {};
-  const outside = day < today() || day > calendar.until;
+  const outside = day < first || day > calendar.until;
   if (item.mode === "time") {
     const slots = slotStates(item, states, day);
     const free = slots.filter((slot) => !slot.taken);
@@ -107,10 +110,10 @@ const open = (day) => !day.outside && !day.closed && !day.taken;
 // What a stretch of days comes to, or null where any of them cannot be had.
 // For an item booked by the date; one booked by the time is the sum of the
 // half hours picked, which the page adds up itself.
-export function quote(item, calendar, bookings, selection) {
+export function quote(item, calendar, bookings, selection, first = today()) {
   if (!selection || !calendar || !item) return null;
   const states = dayStates(calendar, bookings);
-  const days = daysBetween(selection.start, selection.end).map((day) => reading(item, states, calendar, day));
+  const days = daysBetween(selection.start, selection.end).map((day) => reading(item, states, calendar, day, first));
   if (!days.every(open)) return null;
   // No total, where a day of them has no price said.
   if (days.some((day) => day.price == null)) return { days: days.length, total: null };
@@ -168,16 +171,20 @@ export default function Calendar({
   editing = false,
   single = false,
   marked = null,
+  // Days gone by can be picked too, as far back as the calendar says: an
+  // owner writing down a booking.
+  past = false,
 }) {
   const { t, i18n } = useTranslation();
   const now = today();
-  const firstMonth = monthOf(now);
+  const first = past && calendar.since ? calendar.since : now;
+  const firstMonth = monthOf(first);
   const lastMonth = monthOf(calendar.until);
-  const [month, setMonth] = useState(firstMonth);
+  const [month, setMonth] = useState(monthOf(now));
   const states = useMemo(() => dayStates(calendar, bookings), [calendar, bookings]);
   const cells = useMemo(() => monthGrid(month), [month]);
   const names = useMemo(() => weekdayNames(i18n.language), [i18n.language]);
-  const read = (day) => reading(item, states, calendar, day);
+  const read = (day) => reading(item, states, calendar, day, first);
   const owner = editing || Boolean(onToggle);
 
   function pressable(day, state) {

@@ -491,7 +491,11 @@
     "recorded": "Booking added",
     "recordTag": "Record",
     "list": "Bookings",
-    "listEmpty": "No confirmed bookings yet."
+    "listEmpty": "No confirmed bookings yet.",
+    "editTotal": "Edit actual amount",
+    "actualTotal": "Actual amount",
+    "actualTotalNote": "Leave it empty to go back to the original amount.",
+    "pricedAt": "Original amount: {{price}}"
   },
   "mine": {
     "title": "Mine",

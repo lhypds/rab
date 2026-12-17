@@ -1504,6 +1504,8 @@ function servedBooking(booking) {
     startTime: booking.startTime,
     endTime: booking.endTime,
     total: booking.total,
+    // What it actually came to, where its owner has said (see setActualTotal).
+    actualTotal: booking.actualTotal ?? null,
     currency: booking.currency,
     note: booking.note,
     status: booking.status,
@@ -1654,6 +1656,19 @@ export function setCancelRequest(id, asked) {
   if (!booking) return null;
   transaction(() => {
     booking.cancelRequest = asked ? now() : null;
+    booking.updatedAt = now();
+    bookingChanged(booking);
+  });
+  return getBooking(id);
+}
+
+// What the owner says a booking actually came to, where that is not what it
+// was priced at: a number, or null to go back to the price it was made at.
+export function setActualTotal(id, amount) {
+  const booking = bookingsById.get(id);
+  if (!booking) return null;
+  transaction(() => {
+    booking.actualTotal = amount;
     booking.updatedAt = now();
     bookingChanged(booking);
   });
