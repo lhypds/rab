@@ -19,6 +19,20 @@ const PASSWORD_MAX = 64;
 // two underlined words reads as one underline with a nick in it.
 const SPACE = "\u2002";
 
+// Enter sends the step on, done here rather than left to the browser: a field
+// that looks like a sign-in is just what password managers and other extensions
+// watch, and one of them listening on the document can cancel the key before
+// the browser gets round to submitting the form, so Enter did nothing. This runs
+// first, at React's root. Never while an input method is still holding the
+// text: that press is choosing a candidate, not leaving the field.
+function submitOnEnter(event) {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+  // Taken from the browser too, so a page without such an extension does not
+  // submit twice.
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
+
 // Where to go once signed in: the page that sent the reader here, where it is
 // one of rab's own, and the map otherwise.
 function destination(next) {
@@ -250,6 +264,7 @@ export default function AuthPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete="username"
+                  onKeyDown={submitOnEnter}
                   enterKeyHint="next"
                   placeholder={t("auth.username")}
                   maxLength={32}
@@ -278,6 +293,7 @@ export default function AuthPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete="email"
+                  onKeyDown={submitOnEnter}
                   enterKeyHint="next"
                   placeholder={t("auth.email")}
                   maxLength={254}
@@ -304,6 +320,7 @@ export default function AuthPage() {
                   autoFocus
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  onKeyDown={submitOnEnter}
                   enterKeyHint="go"
                   placeholder={t("auth.code")}
                   maxLength={6}
@@ -332,6 +349,7 @@ export default function AuthPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete={opening ? "new-password" : "current-password"}
+                  onKeyDown={submitOnEnter}
                   enterKeyHint="go"
                   placeholder={t("auth.password")}
                   maxLength={PASSWORD_MAX}
@@ -382,7 +400,9 @@ export default function AuthPage() {
           <button type="button" className="outline-button" onClick={() => setPending("")}>
             {t("common.cancel")}
           </button>
-          <button type="button" className="primary-button" onClick={confirmNew}>
+          {/* Focused as the sheet opens, so the Enter that asked the question
+              can answer it too: the next press goes on rather than nowhere. */}
+          <button type="button" className="primary-button" onClick={confirmNew} autoFocus>
             {t("auth.create")}
           </button>
         </div>
