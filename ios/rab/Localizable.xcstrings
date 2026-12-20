@@ -4,6 +4,12 @@
     "%@ — %@" : {
       "shouldTranslate" : false
     },
+    "Retake" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮り直し" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重拍" } }
+      }
+    },
     "Item code" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイテムコード" } },

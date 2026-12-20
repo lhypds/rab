@@ -111,6 +111,14 @@ struct ItemDetailView: View {
                         try await model.setMainPhoto(name, of: item)
                     }
                 }
+                // The photograph the page is turned to, taken again: the new
+                // one in its place, its cut-out gone with the old one.
+                RetakeRow(error: $error) { image in
+                    guard let now = model.item(item.id), now.shownPhotos.indices.contains(shownPhoto),
+                          let name = now.original(ofShown: now.shownPhotos[shownPhoto])
+                    else { return }
+                    try await model.replacePhoto(name, of: item, with: image)
+                }
                 // Under it, the brain: has it recognized again.
                 RecognizeRow(again: item.isRecognized, busy: model.recognizing.contains(item.id)) { recognize(item) }
             }
@@ -146,19 +154,7 @@ struct ItemDetailView: View {
                 Section {
                     // Its number, made from its id on rab: shown, never
                     // edited; pressed, it is shown large, to copy and to scan.
-                    if let code = ItemCode.of(remoteId) {
-                        Button {
-                            shownCode = code
-                        } label: {
-                            HStack {
-                                Text("Item code")
-                                Spacer(minLength: 8)
-                                ItemCodeBadge(code: code)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(StillButtonStyle())
-                    }
+                    ItemCodeRow(id: remoteId, shown: $shownCode)
                     // In the user's items on rab: published from here, or
                     // not — and only a published one has a page to be
                     // opened and passed around.

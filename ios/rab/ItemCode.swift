@@ -60,6 +60,30 @@ struct ItemCodeBadge: View {
     }
 }
 
+/// A row of an item's page that shows its number: pressed, the number is
+/// shown large, with its QR code (`itemCodeDialog`). Nothing where it has
+/// none — not on rab yet.
+struct ItemCodeRow: View {
+    let id: String?
+    @Binding var shown: String?
+
+    var body: some View {
+        if let code = ItemCode.of(id) {
+            Button {
+                shown = code
+            } label: {
+                HStack {
+                    Text("Item code")
+                    Spacer(minLength: 8)
+                    ItemCodeBadge(code: code)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(StillButtonStyle())
+        }
+    }
+}
+
 /// The number large, in a box in the middle of the screen: pressed, it is
 /// copied; under it, as wide as it, its QR code.
 private struct ItemCodeDialog: ViewModifier {

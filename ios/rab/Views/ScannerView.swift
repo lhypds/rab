@@ -16,6 +16,9 @@ struct ScannerView: View {
     /// collected as a new item the moment it is taken, and the cross takes
     /// those away again.
     var keep: ((UIImage) async throws -> Void)? = nil
+    /// One photograph and no more, for `keep`: taken, it is kept at once and
+    /// the camera closes — a photograph taken again, in place of another.
+    var once = false
 
     @StateObject private var scanner = Scanner()
     /// Where the phone is: what is collected is at the nearest of the
@@ -324,6 +327,12 @@ struct ScannerView: View {
                         guard let data = image.jpegData(compressionQuality: 0.92) else { throw BackgroundRemover.Failure.noImage }
                         try data.write(to: file)
                         taken.append(file)
+                        if once {
+                            last = image
+                            count += 1
+                            finish()
+                            return
+                        }
                     } else {
                         let item = try model.collect(image, forSpots: spots.map(\.id), at: locator.position)
                         collected.append(item.id)

@@ -704,6 +704,63 @@ struct MainPhotoRow: View {
     }
 }
 
+/// The row that takes the photograph the page is turned to again: the
+/// camera, for one photograph — or the phone's photographs, where there is
+/// no camera — and the new one in the old one's place.
+struct RetakeRow: View {
+    @Binding var error: String?
+    let replace: (UIImage) async throws -> Void
+
+    @State private var taking = false
+    @State private var choosing = false
+    @State private var chosen: PhotosPickerItem?
+    @State private var busy = false
+
+    var body: some View {
+        Button {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                taking = true
+            } else {
+                choosing = true
+            }
+        } label: {
+            HStack {
+                Label("Retake", systemImage: "camera.rotate")
+                Spacer()
+                if busy { RowSpinner() }
+            }
+        }
+        .disabled(busy)
+        .fullScreenCover(isPresented: $taking) {
+            // Kept as soon as it is taken: the camera closes once it has
+            // gone up, and stays, saying why, where it could not.
+            ScannerView(spots: [], keep: { image in try await run(image) }, once: true)
+        }
+        .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
+        .onChange(of: chosen) { _, item in
+            guard let item else { return }
+            chosen = nil
+            Task {
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+                        throw BackgroundRemover.Failure.noImage
+                    }
+                    try await run(image)
+                } catch {
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func run(_ image: UIImage) async throws {
+        busy = true
+        error = nil
+        defer { busy = false }
+        try await replace(image)
+    }
+}
+
 /// The row that publishes one of the user's items on rab, or takes it back
 /// out of sight: "Publish" on one that is not, "Unpublish" on one that is.
 struct PublishRow: View {
@@ -778,6 +835,8 @@ struct ListingDetailView: View {
     /// The box that asks where more photographs come from is up; and its answer.
     @State private var askingSource = false
     @State private var photoSource: PhotoSource?
+    /// Its number, up large in a box with its QR code.
+    @State private var shownCode: String?
     /// The photographs are up large, over the screen.
     @State private var viewing: ViewedPhotos?
     /// Which of the photographs the page is turned to.
@@ -927,6 +986,14 @@ struct ListingDetailView: View {
                             try await makeMain(index, of: listing)
                         }
                     }
+                    // The photograph the page is turned to, taken again: the
+                    // new one in its place.
+                    RetakeRow(error: $error) { image in
+                        let sources = (model.listing(listing.id)?.images ?? []).map(\.src)
+                        guard sources.indices.contains(shownPhoto) else { return }
+                        pendingPhotos[sources[shownPhoto]] = nil
+                        try await model.replacePhoto(sources[shownPhoto], of: listing, with: image)
+                    }
                     // And under that, the photograph itself sent on, not a
                     // link to it: fetched first, then handed to the share sheet.
                     Button {
@@ -973,6 +1040,9 @@ struct ListingDetailView: View {
             // opened and passed around — an unpublished one is its owner's
             // alone to see.
             Section {
+                // Its number, made from its id on rab: shown, never edited;
+                // pressed, it is shown large, to copy and to scan.
+                ItemCodeRow(id: listing.id, shown: $shownCode)
                 PublishRow(listingId: listing.id, error: $error)
                 if listing.active == true, let page = model.pageURL(ofListing: listing.id) {
                     Link(destination: page) {
@@ -1047,6 +1117,7 @@ struct ListingDetailView: View {
             }
         }
         .photoSourceChoice(isPresented: $askingSource, source: $photoSource)
+        .itemCodeDialog(code: $shownCode)
         .sheet(item: $sharedPhoto) { photo in
             ShareSheet(file: photo.url)
                 .presentationDetents([.medium, .large])

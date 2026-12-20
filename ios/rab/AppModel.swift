@@ -1128,6 +1128,77 @@ final class AppModel {
         try await addPhoto(image, toListing: listing.id, with: api)
     }
 
+    // MARK: - taking a photograph again
+
+    /// A photograph of an item on rab taken again: the new one in the old
+    /// one's place, the others as they were. A cut-out goes with the
+    /// photograph it was made of — the one right after it, or the one
+    /// right before. What the item has is asked of the server first.
+    private func replacePhoto(_ src: String, ofListing id: String, with image: UIImage, api: RabAPI) async throws {
+        let listing = try await api.mine().items.first { $0.id == id }
+        guard let listing, let had = listing.images, let index = had.firstIndex(where: { $0.src == src }) else {
+            throw APIError(status: 404, code: nil, message: Language.text("The photo could not be read"))
+        }
+        let sent = try await upload(image, with: api)
+        var pictures = had.map { PicturesBody.Picture($0) }
+        var paired: Int?
+        if listing.originalAfter(cutAt: index) != nil {
+            paired = index + 1
+        } else if index > 0, listing.originalAfter(cutAt: index - 1) != nil {
+            paired = index - 1
+        }
+        pictures[index] = sent
+        if let paired { pictures.remove(at: paired) }
+        try await api.updateItem(id, PicturesBody(images: pictures))
+        await loadListings()
+    }
+
+    /// The same for an item on rab, by the address of the photograph.
+    func replacePhoto(_ src: String, of listing: Listing, with image: UIImage) async throws {
+        guard let api else {
+            throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
+        }
+        try await replacePhoto(src, ofListing: listing.id, with: image, api: api)
+    }
+
+    /// One of its photographs of an item on this phone taken again, by its
+    /// file's name: the new one in its place, its cut-out gone with it, and
+    /// the old file deleted. On rab too, where the item is there with the
+    /// same photographs in the same order.
+    func replacePhoto(_ name: String, of item: SavedItem, with image: UIImage) async throws {
+        guard let api, let store else {
+            throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
+        }
+        guard let jpeg = image.jpeg(maxSide: BackgroundRemover.maxSide, quality: 0.9) else {
+            throw BackgroundRemover.Failure.noImage
+        }
+        guard var fresh = self.item(item.id) else { return }
+        var names = fresh.allPhotos
+        guard let index = names.firstIndex(of: name) else { return }
+        // Which it is on rab, asked before anything is changed here.
+        var remote: (id: String, src: String)?
+        if let remoteId = fresh.remoteId {
+            let there = try await api.mine().items.first { $0.id == remoteId }?.images ?? []
+            if there.count == names.count { remote = (remoteId, there[index].src) }
+        }
+        let made = try store.savePhoto(jpeg.data, id: UUID().uuidString.lowercased())
+        forgetCut(of: &fresh, photo: name)
+        let cuts = fresh.allCuts
+        names[index] = made
+        fresh.photo = names[0]
+        fresh.morePhotos = names.count > 1 ? Array(names.dropFirst()) : nil
+        if index == 0 {
+            fresh.width = jpeg.width
+            fresh.height = jpeg.height
+        }
+        fresh.setCuts(cuts)
+        try update(fresh)
+        try? FileManager.default.removeItem(at: store.photoURL(named: name))
+        if let remote {
+            try await replacePhoto(remote.src, ofListing: remote.id, with: image, api: api)
+        }
+    }
+
     /// Where a published item is on the website.
     func pageURL(of item: SavedItem) -> URL? {
         guard let api, let remoteId = item.remoteId else { return nil }
