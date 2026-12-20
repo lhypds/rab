@@ -21,6 +21,16 @@
   flex-direction: column;
 }
 
+/* What is under the sheet's bar: what the exchange's scrollbar is laid down
+   the whole right edge of (see .thread in message.module.css). */
+/* Wider at its right than a sheet's 16px, so the exchange and the box under
+   it both stand 16px clear of that bar (10px wide). The class is doubled to
+   win over the modal's own padding whatever order the stylesheets land in. */
+.body.body {
+  position: relative;
+  padding-right: 26px;
+}
+
 /* Wider than the house's wide sheet, which is cut for one column: this one has
    the list of people standing beside the exchange. The class is doubled so the
    cap wins over the modal's own whatever order the two stylesheets land in. */

@@ -27,9 +27,24 @@
   min-height: 204px;
   height: calc(36vh + 64px);
   max-height: 384px;
-  overflow-y: auto;
+}
+
+/* The exchange's scrollbar (ScrollArea) is not beside it but down the whole
+   right edge of the sheet, under its bar to its foot, as on every other sheet:
+   laid over the part of the sheet under the bar (.body in messages.module.css),
+   in the room the sheet keeps at its right. A line along its top, where the
+   sheet's bar has none; the sheet's own border is its right and its foot. */
+.thread > :last-child {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  border-top: 1px solid var(--ink);
+}
+
+.threadBody {
   overscroll-behavior: contain;
-  padding-right: 2px;
 }
 
 .lines {

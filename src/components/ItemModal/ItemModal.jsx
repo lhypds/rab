@@ -2683,6 +2683,7 @@ export default function ItemModal({ isOpen, item: given = null, bulk = null, cal
         // The sheet lays its form out to its full height (see .sheet), so the
         // buttons at its foot are at the sheet's foot.
         className={bulk ? `${styles.sheet} ${styles.bulkSheet}` : styles.sheet}
+        contentClassName={styles.sheetBody}
         // Of an item there is already: the arrow that asks for it again, to
         // the left of the cross.
         header={

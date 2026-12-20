@@ -102,3 +102,16 @@
   overflow-y: auto;
   flex: 1;
 }
+
+/* The content and the app's own scrollbar beside it (see ScrollArea), taking
+   the sheet's height under its bar. */
+.scroller {
+  flex: 1;
+}
+
+/* The sheet's bar above has no line under it, so the scrollbar brings its own
+   along its top: without it the current position, at the start, runs on into
+   the bar with nothing between. */
+.scroller > :last-child {
+  border-top: 1px solid var(--ink);
+}

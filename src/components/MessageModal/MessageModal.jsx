@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "../../api.js";
-import { Link, Skeleton, TextArea } from "../../ui/index.js";
+import { Link, ScrollArea, Skeleton, TextArea } from "../../ui/index.js";
 import { bookingLine, isBookingLine, linePath } from "../../utils/bookings.js";
 import { formatUsername, relativeTime, threadName } from "../../utils/format.js";
 import { useAuth } from "../AuthProvider/index.js";
@@ -177,8 +177,10 @@ export function MessageThread({ username, onLeave, about = null }) {
 
   return (
     <div className={styles.sheet}>
-      <div
+      <ScrollArea
+        always
         className={styles.thread}
+        contentClassName={styles.threadBody}
         ref={threadRef}
         onScroll={(event) => {
           const box = event.currentTarget;
@@ -242,7 +244,7 @@ export function MessageThread({ username, onLeave, about = null }) {
             })}
           </ul>
         )}
-      </div>
+      </ScrollArea>
 
       <form className={styles.composer} onSubmit={send} autoComplete="off">
         <TextArea

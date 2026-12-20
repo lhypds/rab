@@ -34,7 +34,7 @@
 /* For that, the form is as tall as the sheet has room for: the part of the
    sheet under its bar (the last thing in it) lays the form out in a column
    it fills — and gives up its own room at the foot, which is the row's. */
-div.sheet > div:last-child {
+div.sheetBody {
   display: flex;
   flex-direction: column;
   padding-bottom: 0;

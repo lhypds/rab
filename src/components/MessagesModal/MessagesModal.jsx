@@ -134,7 +134,7 @@ export default function MessagesModal({ isOpen, username, about = null, aboutTit
   }
 
   return (
-    <Modal isOpen={isOpen} title={t("messages.title")} onClose={onClose} closeOnOverlay className={styles.box}>
+    <Modal isOpen={isOpen} title={t("messages.title")} onClose={onClose} closeOnOverlay className={styles.box} contentClassName={styles.body} scroll={false}>
       <div className={styles.sheet}>
         {error && <p className="form-message error">{error}</p>}
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import ScrollArea from "../ScrollArea/index.js";
 import styles from "./modal.module.css";
 
 // The sheets that are open, innermost last. Sheets stack — a profile opens over
@@ -52,6 +53,12 @@ const Modal = ({
   large = false,
   header,
   className,
+  // For what scrolls under the bar, beside the scrollbar.
+  contentClassName,
+  // False for a sheet whose own parts scroll, each with a ScrollArea of its
+  // own (the inbox: its people and the exchange): the sheet itself never does,
+  // and a bar of its own would only ever be full.
+  scroll = true,
 }) => {
   // Read at the moment Escape is pressed rather than closed over when the sheet
   // opened: a sheet that spends part of its life refusing to close says so by
@@ -160,7 +167,15 @@ const Modal = ({
             ✕
           </button>
         </div>
-        <div className={styles.content}>{children}</div>
+        {/* The app's own scrollbar down the sheet's right edge (ScrollArea),
+            always there, on every sheet: the browser's is hidden everywhere. */}
+        {scroll ? (
+          <ScrollArea always className={styles.scroller} contentClassName={[styles.content, contentClassName].filter(Boolean).join(" ")}>
+            {children}
+          </ScrollArea>
+        ) : (
+          <div className={[styles.content, contentClassName].filter(Boolean).join(" ")}>{children}</div>
+        )}
       </div>
     </div>
   );
