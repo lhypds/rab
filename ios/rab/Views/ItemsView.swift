@@ -39,11 +39,12 @@ struct ItemsView: View {
     @State private var path: [Route] = []
     /// The items picked, while several are being picked at once — a long
     /// press on one starts it: nil while none are. Each by where its tile
-    /// leads.
-    @State private var picked: Set<Route>?
-    /// The boxes that ask about the ones picked: whether to delete them, and
-    /// where they are.
+    /// leads, in the order they were picked: merging goes by the first.
+    @State private var picked: [Route]?
+    /// The boxes that ask about the ones picked: whether to delete them,
+    /// whether to merge them, and where they are.
     @State private var deletingPicked = false
+    @State private var mergingPicked = false
     @State private var placingPicked = false
 
     private var listings: [Listing] { model.listings ?? [] }
@@ -278,7 +279,7 @@ struct ItemsView: View {
             }
             // While several are picked, what can be done with them, at the
             // foot: how many there are, then recognize, where they are,
-            // delete — and the way out of picking.
+            // merge, delete — and the way out of picking.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let picked {
                     // As wide as what is in it and no wider, in the middle.
@@ -286,8 +287,8 @@ struct ItemsView: View {
                         Text("\(picked.count) selected")
                             .font(Compact.small)
                             .monospacedDigit()
-                        // The three that do something need something picked;
-                        // the way out does not.
+                        // The ones that do something need something picked —
+                        // merging two at least; the way out does not.
                         Button(action: recognizePicked) { BrainIcon(scale: 0.8) }
                             .accessibilityLabel("Recognize again")
                             .disabled(picked.isEmpty)
@@ -298,6 +299,11 @@ struct ItemsView: View {
                         .accessibilityLabel("Location")
                         .disabled(picked.isEmpty)
                         .opacity(picked.isEmpty ? 0.4 : 1)
+                        // Merging needs two at least.
+                        Button { mergingPicked = true } label: { BarIcon(name: "arrow.triangle.merge", scale: 0.8) }
+                            .accessibilityLabel("Merge")
+                            .disabled(picked.count < 2)
+                            .opacity(picked.count < 2 ? 0.4 : 1)
                         Button { deletingPicked = true } label: { BarIcon(name: "trash", scale: 0.8) }
                             .accessibilityLabel("Delete")
                             .disabled(picked.isEmpty)
@@ -361,6 +367,14 @@ struct ItemsView: View {
                 confirm: "Delete"
             ) {
                 deletePicked()
+            }
+            .compactDialog(
+                isPresented: $mergingPicked,
+                title: Text("Merge \(picked?.count ?? 0) items?"),
+                message: Text("The first one picked is kept as it is, with the photos of the others added to it. The others are deleted."),
+                confirm: "Merge"
+            ) {
+                mergePicked()
             }
             .compactDialog(
                 isPresented: $account,
@@ -447,6 +461,17 @@ struct ItemsView: View {
         }
     }
 
+    /// The ones picked made one: the first picked, with the photos of the
+    /// others.
+    private func mergePicked() {
+        let routes = picked ?? []
+        picked = nil
+        trouble = nil
+        Task {
+            do { try await model.merge(routes) } catch { trouble = error.localizedDescription }
+        }
+    }
+
     private func recognizeAll() {
         trouble = nil
         Task {
@@ -461,11 +486,11 @@ private extension View {
     /// A tile of the grid under the finger. Pressed, it opens its page — or,
     /// while several are being picked, is picked or let go. Held, it starts
     /// the picking, with itself the first picked.
-    func pressed(_ route: Route, path: Binding<[Route]>, picked: Binding<Set<Route>?>) -> some View {
+    func pressed(_ route: Route, path: Binding<[Route]>, picked: Binding<[Route]?>) -> some View {
         contentShape(Rectangle())
             .onTapGesture {
                 if var all = picked.wrappedValue {
-                    if all.contains(route) { all.remove(route) } else { all.insert(route) }
+                    if let at = all.firstIndex(of: route) { all.remove(at: at) } else { all.append(route) }
                     picked.wrappedValue = all
                 } else {
                     path.wrappedValue.append(route)
@@ -474,7 +499,7 @@ private extension View {
             .onLongPressGesture(minimumDuration: 0.35) {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 var all = picked.wrappedValue ?? []
-                all.insert(route)
+                if !all.contains(route) { all.append(route) }
                 picked.wrappedValue = all
             }
     }

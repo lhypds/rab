@@ -1139,6 +1139,103 @@ final class AppModel {
         try await addPhoto(image, toListing: listing.id, with: api)
     }
 
+    // MARK: - merging
+
+    /// A photograph moved from one item to another: as it was taken, and
+    /// its cut-out with the colour the subject stands on, where it has one.
+    private struct MovedPhoto {
+        var photo: Data
+        var cut: Data?
+        var backdrop: String?
+    }
+
+    /// Makes several items one: the first keeps everything it says — its
+    /// words, its category, where it is — and the photographs of the others
+    /// are added after its own, in the order they were picked. The others
+    /// are then deleted, from this phone and from rab. Nothing is deleted
+    /// until the first has their photographs.
+    func merge(_ routes: [Route]) async throws {
+        guard let api, let store else {
+            throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
+        }
+        guard let first = routes.first, routes.count > 1 else { return }
+        let others = Array(routes.dropFirst())
+
+        // The others' photographs, read before anything is changed.
+        var moved: [MovedPhoto] = []
+        for route in others {
+            switch route {
+            case .saved(let id):
+                guard let item = item(id) else { continue }
+                for name in item.allPhotos {
+                    guard let photo = try? Data(contentsOf: store.photoURL(named: name)) else { continue }
+                    let cut = item.cut(of: name).flatMap { try? Data(contentsOf: store.photoURL(named: $0)) }
+                    let backdrop = cut == nil ? nil : ((name == item.photo ? item.backdropColor : nil) ?? BackgroundRemover.defaultBackdrop)
+                    moved.append(MovedPhoto(photo: photo, cut: cut, backdrop: backdrop))
+                }
+            case .listing(let id):
+                guard let listing = listing(id) else { continue }
+                for picture in listing.images ?? [] {
+                    let data = try await api.imageData(picture.src)
+                    moved.append(MovedPhoto(photo: data, backdrop: picture.backdrop))
+                }
+            }
+        }
+
+        // Added to the first.
+        switch first {
+        case .saved(let id):
+            guard var fresh = item(id) else { return }
+            var cuts = fresh.allCuts
+            var names: [String] = []
+            for piece in moved {
+                let name = try store.savePhoto(piece.photo, id: UUID().uuidString.lowercased())
+                names.append(name)
+                if let cut = piece.cut {
+                    cuts[name] = try store.savePhoto(cut, id: UUID().uuidString.lowercased())
+                }
+            }
+            fresh.morePhotos = (fresh.morePhotos ?? []) + names
+            fresh.setCuts(cuts)
+            try update(fresh)
+            if let remoteId = fresh.remoteId {
+                try await addPhotos(moved, toListing: remoteId, with: api)
+            }
+        case .listing(let id):
+            guard listing(id) != nil else { return }
+            try await addPhotos(moved, toListing: id, with: api)
+        }
+
+        // And the others gone.
+        for route in others {
+            switch route {
+            case .saved(let id): if let item = item(id) { try await remove(item) }
+            case .listing(let id): if let listing = listing(id) { try await delete(listing) }
+            }
+        }
+        await loadListings()
+    }
+
+    /// Photographs added to an item on rab, after the ones it has, all at
+    /// once: each as it is shown — its cut-out, where it has one, with the
+    /// photograph it was made of kept on this phone.
+    private func addPhotos(_ moved: [MovedPhoto], toListing id: String, with api: RabAPI) async throws {
+        guard !moved.isEmpty else { return }
+        let had = try await api.mine().items.first { $0.id == id }
+        guard let had else {
+            throw APIError(status: 404, code: nil, message: Language.text("The photo could not be read"))
+        }
+        var pictures = (had.images ?? []).map { PicturesBody.Picture($0) }
+        for piece in moved {
+            guard let image = UIImage(data: piece.cut ?? piece.photo) else { continue }
+            var sent = try await upload(image, with: api)
+            sent.backdrop = piece.backdrop
+            if piece.cut != nil { try? store?.keepOriginal(piece.photo, ofCut: sent.name) }
+            pictures.append(sent)
+        }
+        try await api.updateItem(id, PicturesBody(images: pictures))
+    }
+
     // MARK: - taking a photograph again
 
     /// A photograph of an item on rab taken again: the new one in the old

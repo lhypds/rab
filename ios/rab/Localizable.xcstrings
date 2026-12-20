@@ -823,6 +823,24 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除这 %lld 项？" } }
       }
     },
+    "Merge" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "統合" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "合并" } }
+      }
+    },
+    "Merge %lld items?" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件を統合しますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "合并这 %lld 项？" } }
+      }
+    },
+    "The first one picked is kept as it is, with the photos of the others added to it. The others are deleted." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初に選んだものがそのまま残り、ほかの写真がそこに追加されます。ほかのものは削除されます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "以第一个选中的为准，其他项的照片会加到它里面，其他项会被删除。" } }
+      }
+    },
     "What is on rab is deleted from rab for good." : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "rab にあるものは rab から完全に削除されます。" } },
