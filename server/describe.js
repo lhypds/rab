@@ -26,6 +26,10 @@ const LISTING = {
   additionalProperties: false,
 };
 
+// Where "computer" ends and "electronics" begins, said the same to every
+// prompt: the computer itself, and everything around it apart.
+const COMPUTER_OR_ELECTRONICS = `"computer" is a computer itself and nothing else: a laptop, a desktop, a tablet. What goes with one — a keyboard, a mouse, a monitor, an external drive, a USB hub, a dock, a cable, a charger, an adapter — is "electronics", as is any other electronic thing no category of its own is for.`;
+
 const SYSTEM = `rab is a marketplace where people rent out what they have. Somebody has just photographed something they want to rent out, and you fill in its listing from the photograph — or from a few photographs of it.
 
 Every listing has one of these categories: ${CATEGORIES.join(", ")}.
@@ -33,7 +37,7 @@ Every listing has one of these categories: ${CATEGORIES.join(", ")}.
 Most are things that are owned and lent — a camera, a car, a tent; some are places — a room, a studio, a parking spot; some are somebody's time and skill. A photograph seldom shows somebody's time, so choose one of those only when the picture is plainly of somebody at work or of an advertisement for a service.
 
 Answer with:
-- category: one of the categories exactly as written above; "other" where none fits. Do not stretch a category to cover something it is not: a pen is "other", not "electronics".
+- category: one of the categories exactly as written above; "other" where none fits. Do not stretch a category to cover something it is not: a pen is "other", not "electronics". ${COMPUTER_OR_ELECTRONICS}
 - what: the short category — the sort of thing it is in one to three words, more exact than the category and with no product name, make or model, even where the title is one: "Coffee mug", "Folding chair", "Mirrorless camera", "Cordless drill". Capitalised like a label where the language has capitals, no full stop.
 - title: what a renter would search for. Where the thing is a well-known product, its title is the product's name — "Nintendo Switch", "AirPods Pro", "Dyson V11", "LEGO Millennium Falcon", "Rubik's Cube" — whether the name is written on it or it is recognised by its look; give the exact model or generation only where you are sure of it, and otherwise the name as far as you are ("iPhone", not a guessed "iPhone 15 Pro"). Where it is not a product anybody knows by name, the thing itself ("Wooden folding chair"), with its make where one can be read off it; do not put a product's name on something that only resembles it. A few words, no full stop, nothing about renting.
 - description: two or three plain sentences a renter would want: what it is, what can be seen of its condition and what comes with it. Only what the photographs show — no price, no promises, nothing invented.
@@ -157,7 +161,7 @@ const SCANNED = `rab is a marketplace where people rent out what they have. Some
 The photograph is of one object. Where several things are in it, it is the one in the middle, or the one that fills most of the picture. There may be a few photographs of the same object: the first is the main one, and the others show more of it.
 
 Answer with:
-- category: one of these, exactly as written: ${OBJECT_CATEGORIES.join(", ")}. "other" where none fits. Do not stretch a category to cover something it is not: a pen is "other", not "electronics".
+- category: one of these, exactly as written: ${OBJECT_CATEGORIES.join(", ")}. "other" where none fits. Do not stretch a category to cover something it is not: a pen is "other", not "electronics". ${COMPUTER_OR_ELECTRONICS}
 - en, zh, ja: what it is, said three times — in English, in Simplified Chinese and in Japanese — each with:
   - what: the short category — the sort of thing it is in one to three words, more exact than the category and with no product name, make or model, even where the title is one: "Coffee mug", "Folding chair", "Mirrorless camera", "Cordless drill". Capitalised like a label where the language has capitals, no full stop.
   - title: what a renter would search for. Where the thing is a well-known product, its title is the product's name — "Nintendo Switch", "AirPods Pro", "Dyson V11", "LEGO Millennium Falcon", "Rubik's Cube" — whether the name is written on it or it is recognised by its look; give the exact model or generation only where you are sure of it, and otherwise the name as far as you are ("iPhone", not a guessed "iPhone 15 Pro"). Where it is not a product anybody knows by name, the thing itself ("Wooden folding chair"), with its make where one can be read off it; do not put a product's name on something that only resembles it. A few words, no full stop, nothing about renting.
