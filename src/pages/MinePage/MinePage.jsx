@@ -16,6 +16,10 @@ import { ActionButton, Modal, Select, Skeleton, showToast, useNavigate, useSearc
 // else is, and pressing it lets go of the rest.
 const FILTERS = ["all", "published"];
 
+// The most photographs one item carries, as the server takes them: what is
+// past it is left off an item made of several (see `mergePicked`).
+const MERGED_IMAGES_MAX = 100;
+
 // The five things that are an account's, in the order they stand down the
 // left of the page.
 const TABS = ["items", "spots", "requests", "rentals", "bookmarks"];
@@ -136,7 +140,11 @@ export default function MinePage() {
   // them, in the order they came in (a sort keeps that where two are equal).
   const turn = (item) => asked.get(item.id) ?? Number.MAX_SAFE_INTEGER;
   const onSpot = spot && new Set(spot.itemIds ?? []);
-  const fits = (item) => (!published || item.active) && (!category || item.category === category) && (!onSpot || onSpot.has(item.id));
+  // Narrowed by everything but the category first: what the category
+  // dropdown counts (see CategoryFilter's `kinds`).
+  const fitsBut = (item) => (!published || item.active) && (!onSpot || onSpot.has(item.id));
+  const unnarrowed = (data?.items ?? []).filter(fitsBut);
+  const fits = (item) => fitsBut(item) && (!category || item.category === category);
   const items = (data?.items ?? []).filter(fits).sort((a, b) => turn(a) - turn(b));
 
   // Several of your items picked at once, to be deleted together. A press
@@ -180,18 +188,20 @@ export default function MinePage() {
   };
   // Escape lets go of them all — unless a sheet is open, which it closes.
   const [deleting, setDeleting] = useState(false);
+  // Or made one: see `mergePicked`.
+  const [merging, setMerging] = useState(false);
   const [busy, setBusy] = useState(false);
   // Or changed together: the item form, over every one picked (see ItemModal's
   // `bulk`). It starts from the first of them.
   const [editingPicked, setEditingPicked] = useState(false);
   useEffect(() => {
-    if (!picking || deleting || editingPicked || previewId) return undefined;
+    if (!picking || deleting || merging || editingPicked || previewId) return undefined;
     const onKey = (event) => {
       if (event.key === "Escape") unpick();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [picking, deleting, editingPicked, previewId]);
+  }, [picking, deleting, merging, editingPicked, previewId]);
   // The list gone through by the keys: J (or down) the next item down, K (or
   // up) the one above, and on cards H and L (or left and right) along a row;
   // the one they are on ruled out in grey. Enter or Space opens it (Space
@@ -311,6 +321,35 @@ export default function MinePage() {
     document.querySelector(`[data-cursor="true"]`)?.scrollIntoView({ block: "nearest" });
   }, [cursorId]);
 
+  // The ones picked made one: the first picked keeps everything it says, and
+  // the photographs of the others are added after its own, in the order they
+  // were picked (the server copies each into its folder); the others are
+  // then deleted. Nothing is deleted until the first carries their photos.
+  const mergePicked = async () => {
+    const [first, ...others] = picked;
+    if (!first || others.length === 0) return;
+    setBusy(true);
+    try {
+      const [target, ...rest] = await Promise.all(picked.map((id) => api.getItem(id).then((answer) => answer.item)));
+      const seen = new Set();
+      const images = [target, ...rest]
+        .flatMap((item) => item.images ?? [])
+        .filter((image) => !seen.has(image.src) && seen.add(image.src))
+        .slice(0, MERGED_IMAGES_MAX);
+      await api.updateItem(first, { images });
+      for (const id of others) await api.deleteItem(id);
+      setError("");
+      showToast(t("mine.mergedPicked", { count: picked.length }), 1800);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+      setMerging(false);
+      unpick();
+      load();
+    }
+  };
+
   // Deleted one after another; where one cannot be, the rest are left, and
   // the list is asked for again to say which are still there.
   const deletePicked = async () => {
@@ -405,6 +444,9 @@ export default function MinePage() {
                       <button type="button" className="pick-button" disabled={picked.length === 0} onClick={() => setEditingPicked(true)}>
                         {t("mine.editPicked")}
                       </button>
+                      <button type="button" className="pick-button" disabled={picked.length < 2} onClick={() => setMerging(true)}>
+                        {t("mine.mergePicked")}
+                      </button>
                       <button type="button" className="pick-button pick-delete" disabled={picked.length === 0} onClick={() => setDeleting(true)}>
                         {t("item.delete")}
                       </button>
@@ -422,7 +464,7 @@ export default function MinePage() {
                       {name === "published" ? t("item.published") : t("map.all")}
                     </button>
                   ))}
-                  <CategoryFilter value={category} onChange={chooseCategory} />
+                  <CategoryFilter value={category} onChange={chooseCategory} kinds={unnarrowed.map((item) => item.category)} />
                   {/* Which of your spots the items are on: every one of
                       them, until one is chosen. */}
                   <div className={filterStyles.row}>
@@ -496,7 +538,7 @@ export default function MinePage() {
                   <h2>{t("others.rentals")}</h2>
                   {booked && <span>{booked.length}</span>}
                 </div>
-                <CategoryTabs {...bookedFilter} />
+                <CategoryTabs {...bookedFilter} kinds={data?.bookings?.map((booking) => booking.itemCategory)} />
 
                 {!booked ? (
                   !error && <Skeleton rows={4} lines={2} label={t("common.loading")} />
@@ -521,7 +563,7 @@ export default function MinePage() {
                   </span>
                   {kept && <span>{kept.length}</span>}
                 </div>
-                <CategoryTabs {...keptFilter} />
+                <CategoryTabs {...keptFilter} kinds={bookmarks?.map((item) => item.category)} />
 
                 {!kept ? (
                   !error && <Skeleton rows={3} lines={2} label={t("common.loading")} />
@@ -555,6 +597,18 @@ export default function MinePage() {
           </button>
           <button type="button" className="primary-button danger-button" disabled={busy} onClick={deletePicked}>
             {t("item.delete")}
+          </button>
+        </div>
+      </Modal>
+      {/* Asked before the ones picked are made one. */}
+      <Modal isOpen={merging} title={t("mine.mergePicked")} onClose={busy ? undefined : () => setMerging(false)} closeOnOverlay>
+        <p className="modal-text">{t("mine.mergePickedConfirm", { count: picked.length })}</p>
+        <div className="modal-actions">
+          <button type="button" className="outline-button" disabled={busy} onClick={() => setMerging(false)}>
+            {t("common.cancel")}
+          </button>
+          <button type="button" className="primary-button" disabled={busy} onClick={mergePicked}>
+            {t("mine.mergePicked")}
           </button>
         </div>
       </Modal>

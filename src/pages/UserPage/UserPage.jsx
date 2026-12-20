@@ -126,7 +126,7 @@ export default function UserPage({ username }) {
                       </span>
                       <span>{items.length}</span>
                     </div>
-                    <CategoryTabs {...itemsFilter} />
+                    <CategoryTabs {...itemsFilter} kinds={(data?.items ?? []).map((item) => item.category)} />
                     {items.length === 0 ? (
                       <p className="empty-state">{t(itemsFilter.everything ? "user.itemsEmpty" : "user.noneShown")}</p>
                     ) : cards ? (

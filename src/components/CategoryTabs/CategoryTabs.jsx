@@ -27,11 +27,13 @@ export function useCategoryFilter(categoryKey = "category") {
   };
 }
 
-// The row over such a list: the category in force.
-export default function CategoryTabs({ category, chooseCategory }) {
+// The row over such a list: the category in force. `kinds`, the categories
+// of what the list holds before it is narrowed, has the dropdown count and
+// order them (see CategoryFilter).
+export default function CategoryTabs({ category, chooseCategory, kinds }) {
   return (
     <div className="tabs" role="group">
-      <CategoryFilter value={category} onChange={chooseCategory} />
+      <CategoryFilter value={category} onChange={chooseCategory} kinds={kinds} />
     </div>
   );
 }

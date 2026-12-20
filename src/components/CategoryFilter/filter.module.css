@@ -19,3 +19,8 @@
   gap: 6px;
   vertical-align: top;
 }
+
+/* How many of it the list has, after its name in the menu. */
+.count {
+  color: var(--muted);
+}
