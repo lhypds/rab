@@ -390,6 +390,19 @@ div.zoomSheet {
   font-size: 12px;
 }
 
+/* Its number: smaller than the rest of the line, in a box of its own. */
+.code {
+  margin: 0;
+  padding: 0 3px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
 /* The heading the column opens with stands 28px under the photographs: the
    grid's own 18px and this. */
 .first:global(.part-heading) {

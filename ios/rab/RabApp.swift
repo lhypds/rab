@@ -658,6 +658,9 @@ struct RootView: View {
                     .transaction { $0.animation = nil }
                 }
             }
+            // Every field's keyboard, here and in the way in, can be put
+            // away with the button over it.
+            .keyboardHideButton()
     }
 }
 

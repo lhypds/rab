@@ -763,9 +763,6 @@ struct ListingDetailView: View {
     @State private var choosingCategory = false
     @State private var shownCategory = ""
     @State private var chosenCategory: String?
-    /// The description is being written in: the button that puts the
-    /// keyboard away is up.
-    @State private var describing = false
     /// Something written or chosen in the fields is not saved yet.
     @State private var unsavedFields = false
     /// The photographs whose background was removed or put back, looked at
@@ -964,7 +961,6 @@ struct ListingDetailView: View {
                 choosePlace: { choosingPlace = true },
                 category: $chosenCategory,
                 chooseCategory: { shownCategory = $0; choosingCategory = true },
-                describing: $describing,
                 suggestion: $suggested,
                 save: { draft, recognized in try await model.save(draft, for: listing, recognized: recognized) },
                 savePlace: { place in try await model.setPlace(place, for: listing) },
@@ -1014,7 +1010,6 @@ struct ListingDetailView: View {
         // pressing anywhere on it that is not a field.
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboardOnTap()
-        .hideKeyboardButton(shown: describing)
         .asksBeforeDiscarding(unsavedFields || !pendingPhotos.isEmpty)
         .navigationTitle(Text(verbatim: listing.words(in: model.language).title))
         .navigationBarTitleDisplayMode(.inline)
@@ -1249,10 +1244,6 @@ struct ItemEditor: View {
     /// Puts that box up, told the category the fields say now: the one it
     /// ticks.
     let chooseCategory: (String) -> Void
-    /// Whether the description is the field being written in: the page
-    /// then floats a button over the keyboard that puts it away (see
-    /// `hideKeyboardButton`) — return starts a new line there.
-    @Binding var describing: Bool
     /// What the server has just said it is, asked by the page's Recognize:
     /// written into the fields here, and kept — in every language it was
     /// said in — when Save is pressed. Nothing goes anywhere until then.
@@ -1288,7 +1279,6 @@ struct ItemEditor: View {
         choosePlace: @escaping () -> Void,
         category: Binding<String?>,
         chooseCategory: @escaping (String) -> Void,
-        describing: Binding<Bool>,
         suggestion: Binding<Suggestion?>,
         unsent: Bool = false,
         save: @escaping (ItemDraft, Suggestion?) async throws -> Void,
@@ -1303,7 +1293,6 @@ struct ItemEditor: View {
         self.choosePlace = choosePlace
         _category = category
         self.chooseCategory = chooseCategory
-        _describing = describing
         _suggestion = suggestion
         self.unsent = unsent
         self.save = save
@@ -1359,11 +1348,8 @@ struct ItemEditor: View {
                     .lineLimit(2...10)
                     .accessibilityLabel("Description")
                     .focused($writing, equals: .description)
-                    // Return starts a new line here, so there is nothing on
-                    // the keyboard that puts it away: the page floats a
-                    // button over it while this is the field written in.
-                    .onChange(of: writing) { _, now in describing = now == .description }
-                    .onDisappear { describing = false }
+                    // Return starts a new line here: the button the app
+                    // floats over every keyboard puts it away.
             }
             // Pressed, the categories are asked in the app's own box in the
             // middle of the screen, as where it is is — not the system's

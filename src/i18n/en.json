@@ -334,6 +334,8 @@
       "yes": "Yes"
     },
     "countLine": "Count: {{n}}",
+    "codeCopied": "Item code copied",
+    "codeTitle": "Item code",
     "notOffered": "Not on offer",
     "offerRequired": "Offer it for sale, for free, for use, or more than one.",
     "forSale": "For sale",

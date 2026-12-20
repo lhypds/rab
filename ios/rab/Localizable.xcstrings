@@ -4,6 +4,18 @@
     "%@ — %@" : {
       "shouldTranslate" : false
     },
+    "Item code" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイテムコード" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "品项编号" } }
+      }
+    },
+    "Item code copied" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイテムコードをコピーしました" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "品项编号已复制" } }
+      }
+    },
     "Delete this photo?" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "この写真を削除しますか？" } },

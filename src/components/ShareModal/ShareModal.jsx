@@ -1,29 +1,8 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import qrcode from "qrcode-generator";
 import { Modal, showToast } from "../../ui/index.js";
+import { qrModules, qrPath } from "../../utils/qr.js";
 import styles from "./share.module.css";
-
-// The squares of a QR code for some text, as rows of on and off.
-function qrModules(text) {
-  const code = qrcode(0, "M");
-  code.addData(text);
-  code.make();
-  const size = code.getModuleCount();
-  return Array.from({ length: size }, (_, row) => Array.from({ length: size }, (_, column) => code.isDark(row, column)));
-}
-
-// One path for every dark square, so the code is a single crisp shape at any
-// size rather than a few hundred rectangles with seams between them.
-function qrPath(modules) {
-  let path = "";
-  modules.forEach((row, y) => {
-    row.forEach((dark, x) => {
-      if (dark) path += `M${x} ${y}h1v1h-1z`;
-    });
-  });
-  return path;
-}
 
 // The code as a picture file, for a poster or a printed card: drawn large on a
 // canvas with the quiet border a scanner needs around it.

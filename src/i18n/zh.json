@@ -330,6 +330,8 @@
       "yes": "是"
     },
     "countLine": "数量：{{n}}",
+    "codeCopied": "品项编号已复制",
+    "codeTitle": "品项编号",
     "notOffered": "未提供",
     "offerRequired": "出售、赠予和使用至少要选一项。",
     "forSale": "出售",

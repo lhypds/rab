@@ -330,6 +330,8 @@
       "yes": "はい"
     },
     "countLine": "数量：{{n}}",
+    "codeCopied": "アイテムコードをコピーしました",
+    "codeTitle": "アイテムコード",
     "notOffered": "提供していません",
     "offerRequired": "販売・無料譲渡・利用のいずれかは選んでください。",
     "forSale": "販売中",

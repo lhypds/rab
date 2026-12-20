@@ -20,9 +20,6 @@ struct ItemDetailView: View {
     @State private var choosingCategory = false
     @State private var shownCategory = ""
     @State private var chosenCategory: String?
-    /// The description is being written in: the button that puts the
-    /// keyboard away is up.
-    @State private var describing = false
     /// Something written or chosen in the fields is not saved yet.
     @State private var unsavedFields = false
     /// What the server has just said it is, not saved yet.
@@ -34,6 +31,8 @@ struct ItemDetailView: View {
     /// The box that asks where more photographs come from is up; and its answer.
     @State private var askingSource = false
     @State private var photoSource: PhotoSource?
+    /// Its number, up large in a box with its QR code.
+    @State private var shownCode: String?
 
     var body: some View {
         if let item = model.item(itemId) {
@@ -135,7 +134,6 @@ struct ItemDetailView: View {
                 choosePlace: { choosingPlace = true },
                 category: $chosenCategory,
                 chooseCategory: { shownCategory = $0; choosingCategory = true },
-                describing: $describing,
                 suggestion: $suggested,
                 // Not on rab yet: Save puts it there, as it is.
                 unsent: item.remoteId == nil,
@@ -146,6 +144,21 @@ struct ItemDetailView: View {
 
             if let remoteId = item.remoteId {
                 Section {
+                    // Its number, made from its id on rab: shown, never
+                    // edited; pressed, it is shown large, to copy and to scan.
+                    if let code = ItemCode.of(remoteId) {
+                        Button {
+                            shownCode = code
+                        } label: {
+                            HStack {
+                                Text("Item code")
+                                Spacer(minLength: 8)
+                                ItemCodeBadge(code: code)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(StillButtonStyle())
+                    }
                     // In the user's items on rab: published from here, or
                     // not — and only a published one has a page to be
                     // opened and passed around.
@@ -181,7 +194,6 @@ struct ItemDetailView: View {
         // pressing anywhere on it that is not a field.
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboardOnTap()
-        .hideKeyboardButton(shown: describing)
         .asksBeforeDiscarding(unsavedFields)
         .navigationTitle(item.isRecognized ? Text(verbatim: item.words(in: model.language).title) : Text("Not recognized yet"))
         .navigationBarTitleDisplayMode(.inline)
@@ -221,6 +233,7 @@ struct ItemDetailView: View {
         // is in puts this up.
         .categoryChoice(isPresented: $choosingCategory, current: shownCategory) { chosenCategory = $0 }
         .photoSourceChoice(isPresented: $askingSource, source: $photoSource)
+        .itemCodeDialog(code: $shownCode)
         .compactDialog(
             isPresented: $deleting,
             title: Text("Delete this item?"),

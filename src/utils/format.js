@@ -20,6 +20,46 @@ export function threadName(handle) {
   return handle.slice(0, cut) || null;
 }
 
+// An item's number, for people to say and write down: made from its id — the
+// second it was made, in Japan's time — and nothing else, so it is never kept
+// and never changes. Eight letters: the year's last two digits; the month as a
+// letter (J F M A Y U L G S O N D, from its English name, no two alike); then
+// the second within that month, counted in letters, A for nought, five of them.
+// "26DDSLUV" is 2026-12-20 14:54:33. Each second has one number of its own;
+// the number of 2126 is that of 2026, a hundred years being as far as it goes.
+const ITEM_CODE_MONTHS = "JFMAYULGSOND";
+const JAPAN_MS = 9 * 3600 * 1000;
+
+export function itemCode(id) {
+  const stamp = Number(id);
+  if (!Number.isFinite(stamp) || stamp <= 0) return null;
+  const japan = new Date(stamp + JAPAN_MS);
+  const year = japan.getUTCFullYear();
+  const month = japan.getUTCMonth();
+  let second = Math.floor((japan.getTime() - Date.UTC(year, month, 1)) / 1000);
+  let letters = "";
+  for (let place = 0; place < 5; place += 1) {
+    letters = String.fromCharCode(65 + (second % 26)) + letters;
+    second = Math.floor(second / 26);
+  }
+  return `${String(year % 100).padStart(2, "0")}${ITEM_CODE_MONTHS[month]}${letters}`;
+}
+
+// The other way: the second an item's number says, as an id is written (a
+// millisecond, the first of that second), taking its year to be 2000–2099.
+// Null for what is no item's number.
+export function idFromItemCode(code) {
+  const match = /^(\d\d)([A-Z])([A-Z]{5})$/.exec(String(code ?? "").trim().toUpperCase());
+  if (!match) return null;
+  const month = ITEM_CODE_MONTHS.indexOf(match[2]);
+  if (month === -1) return null;
+  let second = 0;
+  for (const letter of match[3]) second = second * 26 + (letter.charCodeAt(0) - 65);
+  const start = Date.UTC(2000 + Number(match[1]), month, 1);
+  if (second * 1000 >= Date.UTC(2000 + Number(match[1]), month + 1, 1) - start) return null;
+  return String(start - JAPAN_MS + second * 1000);
+}
+
 export const CURRENCIES = ["JPY", "CNY", "USD", "EUR"];
 
 // The currency a new item starts in: the one paid where the reader is — yen

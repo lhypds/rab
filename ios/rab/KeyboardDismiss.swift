@@ -48,11 +48,29 @@ private struct KeyboardDismisser: UIViewRepresentable {
     }
 }
 
+/// Whether the keyboard is up, for whatever field: told by the system as it
+/// comes and goes.
+private struct KeyboardButton: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .hideKeyboardButton(shown: shown)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in shown = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in shown = false }
+    }
+}
+
 extension View {
+    /// The button that puts the keyboard away, over it whenever it is up,
+    /// whichever field it is up for: put once round the whole app.
+    func keyboardHideButton() -> some View {
+        modifier(KeyboardButton())
+    }
+
     /// A round button floating over the keyboard, at its right, that puts
-    /// it away: for a field in which return starts a new line. It stands a
-    /// little clear of the keyboard, not against it.
-    func hideKeyboardButton(shown: Bool) -> some View {
+    /// it away. It stands a little clear of the keyboard, not against it.
+    fileprivate func hideKeyboardButton(shown: Bool) -> some View {
         overlay(alignment: .bottomTrailing) {
             if shown {
                 Button {

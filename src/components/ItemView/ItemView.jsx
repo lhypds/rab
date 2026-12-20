@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ActionButton, Link, Modal, Select, TextArea, showToast } from "../../ui/index.js";
 import { cancelLine } from "../../utils/bookings.js";
 import { addDays, countDays, formatDay, formatRange, today } from "../../utils/days.js";
-import { barePhone, durationName, forSale, formatCoords, isGift, formatPrice, formatUsername, relativeTime, roundPrice, unitName } from "../../utils/format.js";
+import { barePhone, durationName, forSale, formatCoords, isGift, formatPrice, formatUsername, itemCode, relativeTime, roundPrice, unitName } from "../../utils/format.js";
 import { contactHref } from "../../utils/dialing.js";
 import { MESSAGES_EVENT } from "../Header/Header.jsx";
 import { directionsUrl } from "../../utils/mapbox.js";
@@ -18,6 +18,7 @@ import { sortLabel } from "../../utils/categories.js";
 import { isAdmin } from "../../utils/admin.js";
 import ReportModal from "../ReportModal/index.js";
 import ShareModal from "../ShareModal/index.js";
+import CodeModal from "../CodeModal/index.js";
 import SpotMap from "../SpotMap/index.js";
 import { DayTimes } from "../TimeTable/index.js";
 import styles from "./view.module.css";
@@ -200,6 +201,8 @@ export default function ItemView({
       setBookmarking(false);
     }
   };
+  // Whether the sheet with its number large on it is open.
+  const [showingCode, setShowingCode] = useState(false);
   // Whether the sheet a report about the item is sent to the administrator
   // from is open: "report", or null.
   const [posting, setPosting] = useState(null);
@@ -610,6 +613,13 @@ export default function ItemView({
                 <span key={`${region.name}|${region.bbox.join()}`}>{region.name}</span>
               ))}
             {item.createdAt && <span>{relativeTime(item.createdAt, lang, t)}</span>}
+            {/* Its number, made from its id: shown, never edited; pressed, it is
+                shown large, to copy and to scan. */}
+            {itemCode(item.id) && (
+              <button type="button" className={styles.code} onClick={() => setShowingCode(true)}>
+                {itemCode(item.id)}
+              </button>
+            )}
           </p>
           {/* What the people who rented it gave it: nothing to say of a draft. */}
           {!preview && (
@@ -1255,6 +1265,7 @@ export default function ItemView({
         <>
           <ReportModal item={item} mode={posting} onClose={() => setPosting(null)} />
           <ShareModal isOpen={sharing} onClose={() => setSharing(false)} title={item.title} url={url} slug={item.id} />
+          <CodeModal isOpen={showingCode} onClose={() => setShowingCode(false)} code={itemCode(item.id)} />
           {/* The photograph large: on a sheet the size of the one an item's page
               is read on, the photograph whole in the middle of it — and, where
               there are several, a button at its left and one at its right for the
