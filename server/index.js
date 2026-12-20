@@ -126,7 +126,7 @@ const { mailConfigured, sendMail } = await import("./mail.js");
 const { MODES, roundPrice, readMinDuration, tooShort, wrongLength, dayBands, dayPrice, listPrice, openByRule, parseHours, parseRates, readDayList, readCancel, readContacts, readDeposit, readDayHours, readInquiryUnit, readOpenDays, readPriceUnit, readUnit, timeQuote, timeUnpriced } = await import("./rates.js");
 const { lookupRegion } = await import("./region.js");
 const { readPublicZip } = await import("./upload.js");
-const { DESCRIBE_PHOTOS_MAX, OpenAI, canDescribe, classifyListing, describeImage, describeObject, describeRequest, guide, GUIDE_ROUNDS } = await import("./describe.js");
+const { DESCRIBE_PHOTOS_MAX, OpenAI, canDescribe, classifyListing, describeImage, describeObject, describeRequest, guide, GUIDE_ROUNDS, translateWords } = await import("./describe.js");
 
 const port = Number(process.env.PORT) || 3016;
 const isProduction = process.env.NODE_ENV === "production";
@@ -1374,7 +1374,66 @@ function ownItem(req, res) {
   return item;
 }
 
-app.patch("/api/items/:id", requireSession, (req, res) => {
+// An item's words written over in one of its languages, and only in that one
+// — on the website's form (`lang`) or on the phone, which sends every
+// language's words: the others are said again to match, by the model (see
+// translateWords), so no language is left saying what the item no longer
+// does. Only the parts that changed — a new description leaves the names as
+// they were. Where more than one language changed (a photograph described
+// again gives all three at once), or there is no model to ask, or it does not
+// answer in time, the words are kept as they were sent.
+const RETRANSLATE_MS = 20_000;
+const WORD_PARTS = ["title", "what", "description"];
+async function retranslate(current, sent) {
+  if (!current.translations || !sent.translations || typeof sent.translations !== "object" || !canDescribe()) return;
+  const own = { title: current.title, what: current.what ?? "", description: current.description ?? "" };
+  const same = (a, b) => String(a ?? "").trim() === String(b ?? "").trim();
+  const changed = [];
+  for (const code of TEXT_LANGUAGES) {
+    const was = current.translations[code] ?? (code === "en" ? own : null);
+    const now = sent.translations[code];
+    if (!was || !now || typeof now !== "object") continue;
+    const parts = WORD_PARTS.filter((part) => !same(now[part], was[part]));
+    if (parts.length > 0) changed.push({ code, parts });
+  }
+  if (changed.length !== 1) return;
+  const { code: from, parts } = changed[0];
+  const to = TEXT_LANGUAGES.filter((code) => code !== from && sent.translations[code] && typeof sent.translations[code] === "object");
+  if (to.length === 0) return;
+  let translated = null;
+  let timer;
+  try {
+    translated = await Promise.race([
+      translateWords({ from, words: Object.fromEntries(parts.map((part) => [part, sent.translations[from][part] ?? ""])), to }),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), RETRANSLATE_MS);
+      }),
+    ]);
+  } catch (error) {
+    console.error("rab: an item's words could not be translated:", error.message);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!translated) return;
+  sent.translations = { ...sent.translations };
+  for (const code of to) {
+    if (!translated[code]) continue;
+    sent.translations[code] = { ...sent.translations[code], ...translated[code] };
+    // A name is never left empty: the one there was stays.
+    if (!sent.translations[code].title) sent.translations[code].title = (current.translations[code] ?? own).title;
+  }
+  // The item's own words are the English ones where they were the same
+  // until now: they follow them.
+  if (translated.en) {
+    for (const part of parts) {
+      if (same(own[part], (current.translations.en ?? own)[part]) && translated.en[part] != null && (part !== "title" || translated.en.title)) {
+        sent[part] = translated.en[part];
+      }
+    }
+  }
+}
+
+app.patch("/api/items/:id", requireSession, async (req, res) => {
   const current = ownItem(req, res);
   if (!current) return;
   // A patch: whatever the request leaves out stays as it was, so switching an
@@ -1418,6 +1477,7 @@ app.patch("/api/items/:id", requireSession, (req, res) => {
       delete sent.description;
     }
   }
+  await retranslate(current, sent);
   const parsed = parseItem(
     { ...stored, ...sent },
     { regionOptional: !current.region && !("region" in (req.body ?? {})), sharedMayBeOff: current.shared },

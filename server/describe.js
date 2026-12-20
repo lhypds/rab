@@ -217,6 +217,61 @@ export async function describeObject(buffers) {
   };
 }
 
+// A listing's words, written over in one language, said again in the others:
+// what the owner changed is taken as the truth, and the other languages are
+// made to say the same. Only the parts given (`words`: some of title, what,
+// description) are translated, from `from` into each of `to`.
+const TRANSLATE = `rab is a marketplace where people rent out what they have. The owner of a listing has just rewritten part of it in one language, and the same listing is shown in other languages too: you say what they wrote again in each of those languages.
+
+Each is said as somebody writing in that language would put it — not word for word — and says no more and no less than what was written. A product's name, a make or a model is written as its maker writes it, in every language, not translated; where the product is sold under a name of its own in that language, that name. Line breaks are kept where they are. Nothing about renting is added. An empty text stays empty.`;
+
+// { [code]: { [part]: text } } for each language of `to`, or null where the
+// model would not give one.
+export async function translateWords({ from, words, to }) {
+  const parts = Object.keys(words).filter((part) => ["title", "what", "description"].includes(part));
+  const targets = to.filter((code) => LANGUAGES[code] && code !== from);
+  if (!LANGUAGES[from] || parts.length === 0 || targets.length === 0) return null;
+  const part = {
+    type: "object",
+    properties: Object.fromEntries(parts.map((name) => [name, { type: "string" }])),
+    required: parts,
+    additionalProperties: false,
+  };
+  const schema = {
+    type: "object",
+    properties: Object.fromEntries(targets.map((code) => [code, part])),
+    required: targets,
+    additionalProperties: false,
+  };
+  const said = parts.map((name) => `${name}:\n${words[name] ?? ""}`).join("\n\n");
+  client ??= new OpenAI();
+  const completion = await client.chat.completions.create({
+    model: modelFor("translateWords"),
+    response_format: { type: "json_schema", json_schema: { name: "translations", strict: true, schema } },
+    messages: [
+      { role: "system", content: TRANSLATE },
+      {
+        role: "user",
+        content: `Written in ${LANGUAGES[from]}. Say it in ${targets.map((code) => `${LANGUAGES[code]} (${code})`).join(" and ")}.\n\n${said}`,
+      },
+    ],
+  });
+  const message = completion.choices[0]?.message;
+  if (!message || message.refusal || !message.content) return null;
+  let answer;
+  try {
+    answer = JSON.parse(message.content);
+  } catch {
+    return null;
+  }
+  const translated = {};
+  for (const code of targets) {
+    if (!answer?.[code] || typeof answer[code] !== "object") return null;
+    translated[code] = Object.fromEntries(parts.map((name) => [name, String(answer[code][name] ?? "").trim()]));
+  }
+  return translated;
+}
+
 // Which category a listing is in, from what it already says — its name, its
 // few words for what it is, its description — and its main photograph, where
 // it has one: the button beside the category on the form. Only the category

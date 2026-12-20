@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 //       "describeObject": "",         a scanned object named in three languages (the iPhone app)
 //       "classifyListing": "",        a listing's category chosen from what it says
 //       "describeRequest": "",        a request ("I need") filled in from a few words
+//       "translateWords": "",         a listing's words, changed in one language, said again in the others
 //       "guide": ""                   what to do next, for what is typed into the bar's "Ask AI"
 //     }
 //   }
@@ -28,7 +29,7 @@ const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "sett
 const DEFAULT_MODEL = "gpt-6.1-terra";
 
 // The requests a model can be set for.
-export const MODEL_TASKS = ["describePhoto", "describeObject", "classifyListing", "describeRequest", "guide"];
+export const MODEL_TASKS = ["describePhoto", "describeObject", "classifyListing", "describeRequest", "translateWords", "guide"];
 
 let read = { stamp: null, settings: {} };
 let complained = null;
