@@ -192,10 +192,11 @@ export default function MinePage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [picking, deleting, editingPicked, previewId]);
-  // The list gone through by the keys: J the next item down, K the one
-  // above, the one they are on ruled out in grey. D asks to delete that one
-  // and D again, asked, deletes it; E opens it on the form. Not while
-  // something is being typed, nor while a sheet is over the list.
+  // The list gone through by the keys: J (or down) the next item down, K (or
+  // up) the one above, the one they are on ruled out in grey. Enter or Space
+  // opens it; D asks to delete it and D again, asked, deletes it; E opens it
+  // on the form. Not while something is being typed, nor while a sheet is
+  // over the list.
   const [cursorId, setCursorId] = useState(null);
   const [deletingOne, setDeletingOne] = useState(null);
   const [editingOne, setEditingOne] = useState(null);
@@ -231,11 +232,15 @@ export default function MinePage() {
   const keys = useRef(null);
   useEffect(() => {
     const press = (event) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (!["j", "k", "d", "e"].includes(key)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = { arrowdown: "j", arrowup: "k", " ": "enter" }[event.key.toLowerCase()] ?? event.key.toLowerCase();
+      if (!["j", "k", "d", "e", "enter"].includes(key)) return;
+      // Held down, only the moving keys go on.
+      if (event.repeat && key !== "j" && key !== "k") return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      // A button in focus is left to press itself.
+      if (key === "enter" && target instanceof HTMLElement && target.tagName === "BUTTON") return;
       const now = keys.current;
       if (!now.on || now.busy) return;
       // Asked whether to delete it: D again is yes.
@@ -253,14 +258,29 @@ export default function MinePage() {
         const at = now.cursorItem ? list.indexOf(now.cursorItem) : -1;
         const to = at < 0 ? (key === "j" ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
         setCursorId(list[to].id);
+        // The row under the mouse is no longer lit while the keys move.
+        document.documentElement.classList.add("keys-moving");
         return;
       }
       if (!now.cursorItem) return;
-      if (key === "d") setDeletingOne(now.cursorItem);
+      if (key === "enter") now.openOne(now.cursorItem);
+      else if (key === "d") setDeletingOne(now.cursorItem);
       else now.editOne(now.cursorItem);
     };
+    // The mouse moved (not the page scrolled under it): hovering lights again.
+    let at = null;
+    const move = (event) => {
+      const now = `${event.clientX},${event.clientY}`;
+      if (at !== null && at !== now) document.documentElement.classList.remove("keys-moving");
+      at = now;
+    };
     window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
+    window.addEventListener("mousemove", move);
+    return () => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("mousemove", move);
+      document.documentElement.classList.remove("keys-moving");
+    };
   }, []);
   // The one the cursor is on is kept in sight.
   useEffect(() => {
@@ -296,7 +316,7 @@ export default function MinePage() {
   const tabWanted = searchParams.get("tab");
   const tab = TABS.includes(tabWanted) ? tabWanted : TABS[0];
   // What the keys above act on, as it is now.
-  keys.current = { on: tab === "items" && Boolean(data), items, cursorItem, deletingOne, busy, deleteOne, editOne };
+  keys.current = { on: tab === "items" && Boolean(data), items, cursorItem, deletingOne, busy, deleteOne, editOne, openOne: (item) => setPreviewId(item.id) };
   const choose = (name) => {
     const query = new URLSearchParams(searchParams);
     if (name === TABS[0]) query.delete("tab");

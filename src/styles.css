@@ -1004,7 +1004,7 @@ a {
   text-decoration: none;
 }
 
-.item-card-link:hover {
+:root:not(.keys-moving) .item-card-link:hover {
   border-color: var(--ink);
 }
 
@@ -1490,7 +1490,7 @@ a {
 
 
 @media (hover: hover) {
-  .row-item:has(a.row-copy):hover {
+  :root:not(.keys-moving) .row-item:has(a.row-copy):hover {
     background: var(--soft);
   }
 }
