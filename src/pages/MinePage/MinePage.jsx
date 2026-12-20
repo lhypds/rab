@@ -193,10 +193,11 @@ export default function MinePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [picking, deleting, editingPicked, previewId]);
   // The list gone through by the keys: J (or down) the next item down, K (or
-  // up) the one above, the one they are on ruled out in grey. Enter or Space
-  // opens it; D asks to delete it and D again, asked, deletes it; E opens it
-  // on the form. Not while something is being typed, nor while a sheet is
-  // over the list.
+  // up) the one above, and on cards H and L (or left and right) along a row;
+  // the one they are on ruled out in grey. Enter or Space opens it (Space
+  // again closes it); D asks to delete it and D again, asked, deletes it; E
+  // opens it on the form. Not while something is being typed, nor while a
+  // sheet is over the list.
   const [cursorId, setCursorId] = useState(null);
   const [deletingOne, setDeletingOne] = useState(null);
   const [editingOne, setEditingOne] = useState(null);
@@ -233,10 +234,11 @@ export default function MinePage() {
   useEffect(() => {
     const press = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const key = { arrowdown: "j", arrowup: "k", " ": "enter" }[event.key.toLowerCase()] ?? event.key.toLowerCase();
-      if (!["j", "k", "d", "e", "enter"].includes(key)) return;
+      const key = { arrowdown: "j", arrowup: "k", arrowleft: "h", arrowright: "l", " ": "enter" }[event.key.toLowerCase()] ?? event.key.toLowerCase();
+      if (!["h", "j", "k", "l", "d", "e", "enter"].includes(key)) return;
+      const moving = ["h", "j", "k", "l"].includes(key);
       // Held down, only the moving keys go on.
-      if (event.repeat && key !== "j" && key !== "k") return;
+      if (event.repeat && !moving) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       // A button in focus is left to press itself.
@@ -250,13 +252,34 @@ export default function MinePage() {
         now.deleteOne();
         return;
       }
-      if (document.querySelector("[data-modal]")) return;
+      const sheets = document.querySelectorAll("[data-modal]");
+      // Space again, on the preview it opened and nothing over it, closes it.
+      if (now.previewing && sheets.length === 1 && event.key === " ") {
+        event.preventDefault();
+        now.closePreview();
+        return;
+      }
+      if (sheets.length > 0) return;
       const list = now.items;
       if (list.length === 0) return;
+      // In rows, only up and down; on cards, H and L along a row as well, and
+      // J and K a whole row at a time (as many cards as the first row holds).
+      if ((key === "h" || key === "l") && !now.cards) return;
       event.preventDefault();
-      if (key === "j" || key === "k") {
+      if (moving) {
+        let across = 1;
+        if (now.cards) {
+          const cards = [...document.querySelectorAll(".item-cards > li")];
+          const top = cards[0]?.offsetTop;
+          across = Math.max(1, cards.filter((card) => card.offsetTop === top).length);
+        }
+        const step = { h: -1, l: 1, j: across, k: -across }[key];
         const at = now.cursorItem ? list.indexOf(now.cursorItem) : -1;
-        const to = at < 0 ? (key === "j" ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
+        let to;
+        if (at < 0) to = step > 0 ? 0 : list.length - 1;
+        else if (at + step < 0) to = key === "k" ? at : 0;
+        else if (at + step > list.length - 1) to = key === "j" && Math.floor(at / across) === Math.floor((list.length - 1) / across) ? at : list.length - 1;
+        else to = at + step;
         setCursorId(list[to].id);
         // The row under the mouse is no longer lit while the keys move.
         document.documentElement.classList.add("keys-moving");
@@ -315,8 +338,6 @@ export default function MinePage() {
   // page lands on the list that was left.
   const tabWanted = searchParams.get("tab");
   const tab = TABS.includes(tabWanted) ? tabWanted : TABS[0];
-  // What the keys above act on, as it is now.
-  keys.current = { on: tab === "items" && Boolean(data), items, cursorItem, deletingOne, busy, deleteOne, editOne, openOne: (item) => setPreviewId(item.id) };
   const choose = (name) => {
     const query = new URLSearchParams(searchParams);
     if (name === TABS[0]) query.delete("tab");
@@ -329,6 +350,8 @@ export default function MinePage() {
   // Kept by the browser, the same for every one of them. What you have booked
   // is always rows: each has things to press that a card has no room for.
   const { cards, viewPair } = useListView();
+  // What the keys above act on, as it is now.
+  keys.current = { on: tab === "items" && Boolean(data), cards, items, cursorItem, deletingOne, busy, deleteOne, editOne, openOne: (item) => setPreviewId(item.id), previewing: Boolean(previewId), closePreview: () => setPreviewId(null) };
 
   return (
     <div className="page-shell">
@@ -593,7 +616,7 @@ export default function MinePage() {
           load();
           loadBookmarks();
         }}
-        // Saved from the form opened on the sheet: the sheet again.
+        // The form opened on the sheet, saved or put away: the sheet again.
         onOpen={setPreviewId}
         onGone={() => {
           load();

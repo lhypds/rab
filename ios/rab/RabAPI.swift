@@ -565,8 +565,33 @@ final class RabAPI {
         _ = try await send("DELETE", "api/items/\(id)")
     }
 
+    /// One at a time, and each at least a second after the last was
+    /// answered: an item's code is the second the server made it in (see
+    /// ItemCode), so two made in the same second would show the same code.
+    /// Only the asking is queued; photographs go up as fast as ever.
     func createItem(_ body: ItemBody) async throws -> Listing {
-        let reply: ItemReply = try await post("api/items", body)
-        return reply.item
+        try await CreationQueue.shared.run {
+            let reply: ItemReply = try await self.post("api/items", body)
+            return reply.item
+        }
+    }
+}
+
+/// Items asked to be made one after another, a second apart (see createItem).
+private actor CreationQueue {
+    static let shared = CreationQueue()
+    private var last: Task<Void, Never>?
+
+    func run<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        let before = last
+        let mine = Task<T, Error> {
+            await before?.value
+            return try await work()
+        }
+        last = Task {
+            _ = try? await mine.value
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return try await mine.value
     }
 }

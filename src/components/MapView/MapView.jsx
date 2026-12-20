@@ -2222,7 +2222,7 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
       <ItemPreview
         id={previewId}
         onClose={lookAway}
-        // Saved from the form opened on the sheet: the sheet again.
+        // The form opened on the sheet, saved or put away: the sheet again.
         onOpen={setPreviewId}
         // Deleted or switched off on the sheet, it is taken out of what is
         // listed and pinned here at once, rather than left until the next

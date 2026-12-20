@@ -19,8 +19,8 @@ import styles from "./preview.module.css";
 // `id` is the item being looked at, or null for the sheet put away. `onGone`
 // is told the id of an item that is no longer there to be listed — deleted
 // from here, or switched off — so the list under the sheet can let go of it.
-// `onOpen` is asked to put the sheet up again on an id: the item's, once it
-// is saved from the form opened from the sheet.
+// `onOpen` is asked to put the sheet up again on an id: the item's, once
+// the form opened from the sheet is saved or put away.
 export default function ItemPreview({ id, onClose, onGone, onOpen }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -65,12 +65,12 @@ export default function ItemPreview({ id, onClose, onGone, onOpen }) {
   // Its own address: /s/<id> for a spot, /i/<id> for anything else.
   const page = item ? itemPath(item) : `/i/${id}`;
 
-  // Saved: the form is put away and the sheet put up again on the item, as
-  // it now is.
-  function saved() {
-    const again = editing.item.id;
+  // Saved, or put away unsaved: the form goes and the sheet is put up again
+  // on the item, as it now is.
+  function back() {
+    const again = editing?.item.id;
     setEditing(null);
-    onOpen?.(again);
+    if (again) onOpen?.(again);
   }
 
   function edit(part) {
@@ -151,12 +151,12 @@ export default function ItemPreview({ id, onClose, onGone, onOpen }) {
           isOpen
           item={editing.item}
           calendar={editing.calendar}
-          onClose={() => setEditing(null)}
-          onSaved={saved}
+          onClose={back}
+          onSaved={back}
         />
       )}
       {editing?.part === "items" && (
-        <SpotItemsModal isOpen spot={editing.item} onClose={() => setEditing(null)} onSaved={saved} />
+        <SpotItemsModal isOpen spot={editing.item} onClose={back} onSaved={back} />
       )}
     </>
   );
