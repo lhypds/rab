@@ -22,7 +22,7 @@ export default function CodeModal({ isOpen, onClose, code }) {
   }
 
   return (
-    <Modal isOpen={isOpen} title={t("item.codeTitle")} onClose={onClose} closeOnOverlay scroll={false}>
+    <Modal isOpen={isOpen} title={t("item.codeTitle")} onClose={onClose} closeOnOverlay>
       <div className={styles.sheet}>
         <button type="button" className={styles.code} onClick={copy}>
           {code}

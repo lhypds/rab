@@ -192,6 +192,82 @@ export default function MinePage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [picking, deleting, editingPicked, previewId]);
+  // The list gone through by the keys: J the next item down, K the one
+  // above, the one they are on ruled out in grey. D asks to delete that one
+  // and D again, asked, deletes it; E opens it on the form. Not while
+  // something is being typed, nor while a sheet is over the list.
+  const [cursorId, setCursorId] = useState(null);
+  const [deletingOne, setDeletingOne] = useState(null);
+  const [editingOne, setEditingOne] = useState(null);
+  const cursorItem = items.find((item) => item.id === cursorId) ?? null;
+  const deleteOne = async () => {
+    const item = deletingOne;
+    if (!item) return;
+    setBusy(true);
+    try {
+      await api.deleteItem(item.id);
+      setError("");
+      showToast(t("mine.deletedPicked", { count: 1 }), 1800);
+      // The cursor goes on to the one that took its place.
+      const at = items.findIndex((each) => each.id === item.id);
+      const next = items[at + 1] ?? items[at - 1] ?? null;
+      setCursorId(next?.id ?? null);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+      setDeletingOne(null);
+      load();
+    }
+  };
+  const editOne = async (item) => {
+    try {
+      const answer = await api.getItem(item.id);
+      setEditingOne({ item: answer.item, calendar: answer.calendar });
+    } catch (requestError) {
+      showToast(requestError.message, 2400);
+    }
+  };
+  const keys = useRef(null);
+  useEffect(() => {
+    const press = (event) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!["j", "k", "d", "e"].includes(key)) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const now = keys.current;
+      if (!now.on || now.busy) return;
+      // Asked whether to delete it: D again is yes.
+      if (now.deletingOne) {
+        if (key !== "d") return;
+        event.preventDefault();
+        now.deleteOne();
+        return;
+      }
+      if (document.querySelector("[data-modal]")) return;
+      const list = now.items;
+      if (list.length === 0) return;
+      event.preventDefault();
+      if (key === "j" || key === "k") {
+        const at = now.cursorItem ? list.indexOf(now.cursorItem) : -1;
+        const to = at < 0 ? (key === "j" ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
+        setCursorId(list[to].id);
+        return;
+      }
+      if (!now.cursorItem) return;
+      if (key === "d") setDeletingOne(now.cursorItem);
+      else now.editOne(now.cursorItem);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
+  // The one the cursor is on is kept in sight.
+  useEffect(() => {
+    if (!cursorId) return;
+    document.querySelector(`[data-cursor="true"]`)?.scrollIntoView({ block: "nearest" });
+  }, [cursorId]);
+
   // Deleted one after another; where one cannot be, the rest are left, and
   // the list is asked for again to say which are still there.
   const deletePicked = async () => {
@@ -219,6 +295,8 @@ export default function MinePage() {
   // page lands on the list that was left.
   const tabWanted = searchParams.get("tab");
   const tab = TABS.includes(tabWanted) ? tabWanted : TABS[0];
+  // What the keys above act on, as it is now.
+  keys.current = { on: tab === "items" && Boolean(data), items, cursorItem, deletingOne, busy, deleteOne, editOne };
   const choose = (name) => {
     const query = new URLSearchParams(searchParams);
     if (name === TABS[0]) query.delete("tab");
@@ -323,13 +401,13 @@ export default function MinePage() {
                   ) : cards ? (
                     <ul className={picking ? "item-cards picking" : "item-cards"}>
                       {items.map((item) => (
-                        <ItemCard key={item.id} item={item} showPublished picked={picked.includes(item.id)} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
+                        <ItemCard key={item.id} item={item} showPublished picked={picked.includes(item.id)} current={item.id === cursorId} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
                       ))}
                     </ul>
                   ) : (
                     <ul className={picking ? "row-list picking" : "row-list"}>
                       {items.map((item) => (
-                        <ItemRow key={item.id} item={item} showPublished picked={picked.includes(item.id)} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
+                        <ItemRow key={item.id} item={item} showPublished picked={picked.includes(item.id)} current={item.id === cursorId} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
                       ))}
                     </ul>
                   ))}
@@ -437,6 +515,34 @@ export default function MinePage() {
           </button>
         </div>
       </Modal>
+      {/* One deleted from the list by the keys (D), asked first as on its page. */}
+      <Modal isOpen={Boolean(deletingOne)} title={t("item.delete")} onClose={busy ? undefined : () => setDeletingOne(null)} closeOnOverlay>
+        <p className="modal-text">{t("item.deleteConfirm")}</p>
+        <div className="modal-actions">
+          <button type="button" className="outline-button" disabled={busy} onClick={() => setDeletingOne(null)}>
+            {t("common.cancel")}
+          </button>
+          <button type="button" className="primary-button danger-button" disabled={busy} onClick={deleteOne}>
+            {t("item.delete")}
+          </button>
+        </div>
+      </Modal>
+      {/* One opened on the form from the list by the keys (E). */}
+      {editingOne && (
+        <ItemModal
+          isOpen
+          item={editingOne.item}
+          calendar={editingOne.calendar}
+          onClose={() => {
+            setEditingOne(null);
+            load();
+          }}
+          onSaved={() => {
+            setEditingOne(null);
+            load();
+          }}
+        />
+      )}
       {/* The ones picked, changed together: only the parts of the form that
           are ticked are written over them. Put away, the list is asked for
           again — some may have been changed before one could not be. */}

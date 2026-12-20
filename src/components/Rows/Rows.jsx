@@ -77,7 +77,7 @@ function useHold(onHold) {
 //
 // Where several can be picked at once (the owner's own list), `onHold` is
 // told of a press held on the row, and `picked` marks the row as one of them.
-export function ItemRow({ item, showOwner = false, showPublished = false, onPress, onPoint, onDrag, chosen = false, pin = false, picked = false, onHold }) {
+export function ItemRow({ item, showOwner = false, showPublished = false, onPress, onPoint, onDrag, chosen = false, pin = false, picked = false, onHold, current = false }) {
   const { t, i18n } = useTranslation();
   const hold = useHold(onHold);
   const meta = [
@@ -90,7 +90,8 @@ export function ItemRow({ item, showOwner = false, showPublished = false, onPres
   ];
   return (
     <li
-      className={["row-item", chosen && "row-chosen", picked && "row-picked", onHold && "holdable"].filter(Boolean).join(" ")}
+      className={["row-item", chosen && "row-chosen", picked && "row-picked", current && "row-current", onHold && "holdable"].filter(Boolean).join(" ")}
+      data-cursor={current || undefined}
       aria-selected={onHold ? picked : undefined}
       {...hold}
       onMouseEnter={onPoint && (() => onPoint(true))}
@@ -152,12 +153,12 @@ export function ItemRow({ item, showOwner = false, showPublished = false, onPres
 // One item as a card in a grid: its photograph over its name and what it
 // costs, the whole card the way to its page. `showPublished` and `onPress` as
 // on a row, and `picked` and `onHold` too.
-export function ItemCard({ item, showPublished = false, onPress, picked = false, onHold }) {
+export function ItemCard({ item, showPublished = false, onPress, picked = false, onHold, current = false }) {
   const { t, i18n } = useTranslation();
   const photo = item.images?.[0]?.thumb ?? item.thumb ?? null;
   const hold = useHold(onHold);
   return (
-    <li className={["item-card", picked && "item-card-picked", onHold && "holdable"].filter(Boolean).join(" ")} aria-selected={onHold ? picked : undefined} {...hold}>
+    <li className={["item-card", picked && "item-card-picked", current && "item-card-current", onHold && "holdable"].filter(Boolean).join(" ")} data-cursor={current || undefined} aria-selected={onHold ? picked : undefined} {...hold}>
       <Link className="item-card-link" to={itemPath(item)} state={{ back: true }} onClick={onPress}>
         <span className="item-card-photo">
           {photo ? <img src={photo} alt="" loading="lazy" /> : <CategoryIcon category={markOf(item)} />}

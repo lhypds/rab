@@ -168,9 +168,11 @@ const Modal = ({
           </button>
         </div>
         {/* The app's own scrollbar down the sheet's right edge (ScrollArea),
-            always there, on every sheet: the browser's is hidden everywhere. */}
+            there only while the sheet has more than it can show: a small
+            one — a question, a confirmation — has none. The browser's is
+            hidden everywhere. */}
         {scroll ? (
-          <ScrollArea always className={styles.scroller} contentClassName={[styles.content, contentClassName].filter(Boolean).join(" ")}>
+          <ScrollArea className={styles.scroller} contentClassName={[styles.content, contentClassName].filter(Boolean).join(" ")}>
             {children}
           </ScrollArea>
         ) : (

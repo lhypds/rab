@@ -1071,6 +1071,11 @@ a {
   border-color: var(--ink);
 }
 
+/* The one the keys are on, as on a row. */
+.item-card-current .item-card-link {
+  background: var(--soft);
+}
+
 .picking > .holdable {
   position: relative;
 }
@@ -1167,6 +1172,11 @@ a {
 /* The row whose pin is the one picked on the map beside the list: on the grey
    a row takes when pointed at, and keeping it once the pointer has gone. */
 .row-chosen {
+  background: var(--soft);
+}
+
+/* The one the keys are on in the owner's list (J and K move it). */
+.row-current {
   background: var(--soft);
 }
 

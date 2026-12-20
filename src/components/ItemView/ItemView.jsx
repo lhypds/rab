@@ -382,6 +382,48 @@ export default function ItemView({
     }
   }
 
+  // Keys for whoever may change it: E opens it to be changed; D asks to
+  // delete it, and D again, asked, deletes it. Not while something is being
+  // typed, nor while another sheet is over the page — one of its own (the
+  // photograph large, its number) or any other — though the sheet the page
+  // itself is shown on, on the map, is not in the way.
+  const pageRef = useRef(null);
+  const canDelete = canEdit && !(shared && !admin) && !item.default && !preview;
+  const keys = useRef(null);
+  keys.current = { canDelete, canEdit: canEdit && !preview && Boolean(onEdit), confirming, busy, onEdit, remove };
+  useEffect(() => {
+    const press = (event) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "d" && key !== "e") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const now = keys.current;
+      if (now.busy) return;
+      if (now.confirming) {
+        if (key !== "d") return;
+        event.preventDefault();
+        now.remove();
+        return;
+      }
+      // The sheet on top, if any: the one drawn highest.
+      let top = null;
+      for (const sheet of document.querySelectorAll("[data-modal]")) {
+        if (!top || (Number(sheet.style.zIndex) || 0) >= (Number(top.style.zIndex) || 0)) top = sheet;
+      }
+      if (top && !top.contains(pageRef.current)) return;
+      if (key === "d" && now.canDelete) {
+        event.preventDefault();
+        setConfirming(true);
+      } else if (key === "e" && now.canEdit) {
+        event.preventDefault();
+        now.onEdit();
+      }
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, []);
+
   const chosen = selection
     ? bySlot
       ? [
@@ -568,7 +610,7 @@ export default function ItemView({
   const spotTags = item.spot ? [...new Set([item.category, ...spotCategories.map(([slug]) => slug)].filter(Boolean))] : [];
 
   return (
-    <article className={styles.page}>
+    <article ref={pageRef} className={styles.page}>
       <div className={styles.columns}>
         <header className={styles.head}>
           {/* What it is, as tags over its name. An item: its category. A
