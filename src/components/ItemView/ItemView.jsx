@@ -657,7 +657,7 @@ export default function ItemView({
             {item.createdAt && <span>{relativeTime(item.createdAt, lang, t)}</span>}
             {/* Its number, made from its id: shown, never edited; pressed, it is
                 shown large, to copy and to scan. */}
-            {itemCode(item.id) && (
+            {!item.spot && itemCode(item.id) && (
               <button type="button" className={styles.code} onClick={() => setShowingCode(true)}>
                 {itemCode(item.id)}
               </button>
