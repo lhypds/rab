@@ -544,9 +544,13 @@ final class RabAPI {
         _ = try await send("PATCH", "api/items/\(id)", body: try JSONEncoder().encode(WhereBody(place: place)), type: "application/json")
     }
 
-    /// Writes over what an item on rab says it is, leaving the rest of it.
-    func updateItem(_ id: String, _ body: RecognizedBody) async throws {
-        _ = try await send("PATCH", "api/items/\(id)", body: try JSONEncoder().encode(body), type: "application/json")
+    /// Writes over what an item on rab says it is, leaving the rest of it,
+    /// and answers with the item as it was kept: where one language's words
+    /// were changed, the server has translated them into the others.
+    @discardableResult
+    func updateItem(_ id: String, _ body: RecognizedBody) async throws -> Listing {
+        let data = try await send("PATCH", "api/items/\(id)", body: try JSONEncoder().encode(body), type: "application/json")
+        return try JSONDecoder().decode(ItemReply.self, from: data).item
     }
 
     /// Says which photographs an item on rab carries, leaving the rest of it.

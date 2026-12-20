@@ -399,7 +399,10 @@ final class AppModel {
             throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
         }
         guard var fresh = self.item(item.id) else { return }
-        let written = Words.written(draft.words, in: language, own: recognized?.own ?? fresh.own, translations: recognized.map(\.translations) ?? fresh.translations)
+        // Written over what rab has, where it has it: the other languages
+        // there may have been translated since this copy was made.
+        let there = fresh.remoteId.flatMap { listing($0) }
+        let written = Words.written(draft.words, in: language, own: recognized?.own ?? there?.own ?? fresh.own, translations: recognized.map(\.translations) ?? there?.translations ?? fresh.translations)
         fresh.title = written.own.title
         fresh.what = written.own.what
         fresh.description = written.own.description
@@ -407,7 +410,8 @@ final class AppModel {
         fresh.category = draft.category.isEmpty ? nil : draft.category
         try update(fresh)
         if let remoteId = fresh.remoteId {
-            try await api.updateItem(remoteId, Self.body(written.own, written.translations, category: draft.category))
+            let kept = try await api.updateItem(remoteId, Self.body(written.own, written.translations, category: draft.category))
+            took(kept)
             await loadListings()
         } else if fresh.isRecognized {
             try await publish(fresh)
@@ -421,21 +425,28 @@ final class AppModel {
             throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
         }
         let written = Words.written(draft.words, in: language, own: recognized?.own ?? listing.own, translations: recognized.map(\.translations) ?? listing.translations)
-        try await api.updateItem(listing.id, Self.body(written.own, written.translations, category: draft.category))
-        if let index = listings?.firstIndex(where: { $0.id == listing.id }) {
-            listings?[index].title = written.own.title
-            listings?[index].what = written.own.what
-            listings?[index].description = written.own.description
-            listings?[index].translations = written.translations
-            listings?[index].category = draft.category
+        let kept = try await api.updateItem(listing.id, Self.body(written.own, written.translations, category: draft.category))
+        took(kept)
+    }
+
+    /// An item's words as rab kept them — with the other languages
+    /// translated anew where one was changed — in the phone's list of the
+    /// account's items, and in its own copy where it has one.
+    private func took(_ kept: Listing) {
+        if let index = listings?.firstIndex(where: { $0.id == kept.id }) {
+            listings?[index].title = kept.title
+            listings?[index].what = kept.what
+            listings?[index].description = kept.description
+            listings?[index].translations = kept.translations
+            listings?[index].category = kept.category
             if let listings { store?.saveListings(listings) }
         }
-        for var copy in items where copy.remoteId == listing.id {
-            copy.title = written.own.title
-            copy.what = written.own.what
-            copy.description = written.own.description
-            copy.translations = written.translations
-            copy.category = draft.category.isEmpty ? nil : draft.category
+        for var copy in items where copy.remoteId == kept.id {
+            copy.title = kept.title
+            copy.what = kept.what
+            copy.description = kept.description
+            copy.translations = kept.translations
+            copy.category = (kept.category ?? "").isEmpty ? nil : kept.category
             try? update(copy)
         }
     }
