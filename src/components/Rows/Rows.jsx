@@ -152,15 +152,19 @@ export function ItemRow({ item, showOwner = false, showPublished = false, onPres
 
 // One item as a card in a grid: its photograph over its name and what it
 // costs, the whole card the way to its page. `showPublished` and `onPress` as
-// on a row, and `picked` and `onHold` too.
-export function ItemCard({ item, showPublished = false, onPress, picked = false, onHold, current = false }) {
+// on a row, and `picked` and `onHold` too. `whole` shows all of the
+// photograph in a square: the room it leaves at its sides is the photograph
+// again, blurred — or, for a cut-out on a colour of its own, that colour.
+export function ItemCard({ item, showPublished = false, onPress, picked = false, onHold, current = false, whole = false }) {
   const { t, i18n } = useTranslation();
   const photo = item.images?.[0]?.thumb ?? item.thumb ?? null;
+  const backdrop = item.images?.[0]?.backdrop ?? null;
   const hold = useHold(onHold);
   return (
     <li className={["item-card", picked && "item-card-picked", current && "item-card-current", onHold && "holdable"].filter(Boolean).join(" ")} data-cursor={current || undefined} aria-selected={onHold ? picked : undefined} {...hold}>
       <Link className="item-card-link" to={itemPath(item)} state={{ back: true }} onClick={onPress}>
-        <span className="item-card-photo">
+        <span className={whole ? "item-card-photo item-card-photo-whole" : "item-card-photo"} style={whole && backdrop ? { background: backdrop } : undefined}>
+          {photo && whole && !backdrop && <img className="item-card-photo-blur" src={photo} alt="" loading="lazy" aria-hidden="true" />}
           {photo ? <img src={photo} alt="" loading="lazy" /> : <CategoryIcon category={markOf(item)} />}
         </span>
         <span className="item-card-lines">

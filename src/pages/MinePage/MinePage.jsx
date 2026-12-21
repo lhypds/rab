@@ -486,7 +486,7 @@ export default function MinePage() {
                   ) : cards ? (
                     <ul className={picking ? "item-cards picking" : "item-cards"}>
                       {items.map((item) => (
-                        <ItemCard key={item.id} item={item} showPublished picked={picked.includes(item.id)} current={item.id === cursorId} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
+                        <ItemCard key={item.id} item={item} showPublished whole picked={picked.includes(item.id)} current={item.id === cursorId} onHold={() => hold(item)} onPress={(event) => pressItem(item, event)} />
                       ))}
                     </ul>
                   ) : (

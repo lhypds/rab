@@ -99,14 +99,14 @@ struct ItemsView: View {
                         // What is still on this phone only.
                         ForEach(onPhone.filter { shows($0.category, recognized: $0.isRecognized) }) { item in
                             ItemTile(name: item.words(in: model.language).title, busy: model.recognizing.contains(item.id), picked: picked?.contains(.saved(item.id))) {
-                                PhotoView(item: item, maxPixel: 120, fills: true)
+                                PhotoView(item: item, maxPixel: 120, squared: true)
                             }
                             .pressed(.saved(item.id), path: $path, picked: $picked)
                         }
                         // What rab has: the user's items as the website lists them.
                         ForEach(listings.filter { shows($0.category, recognized: true) }) { listing in
                             ItemTile(name: listing.words(in: model.language).title, busy: model.recognizing.contains(listing.id), picked: picked?.contains(.listing(listing.id))) {
-                                RemotePhoto(path: listing.thumb ?? listing.images?.first?.thumb ?? listing.images?.first?.src, fills: true)
+                                RemotePhoto(path: listing.thumb ?? listing.images?.first?.thumb ?? listing.images?.first?.src, squared: true, backdrop: listing.images?.first?.backdrop)
                             }
                             .pressed(.listing(listing.id), path: $path, picked: $picked)
                         }
@@ -234,14 +234,20 @@ struct ItemsView: View {
                         }
                         .disabled(model.spots.isEmpty)
                         .accessibilityLabel("Spot")
-                        // The brain: everything not on rab yet is recognized
-                        // and sent up. How many there are stands by it.
+                        // Upload & brain: everything not on rab yet is
+                        // recognized and sent up. How many there are stands
+                        // by it.
                         Button(action: recognizeAll) {
                             HStack(spacing: 3) {
                                 if model.recognizingAll {
                                     ProgressView().controlSize(.small).frame(width: BarIcon.side, height: BarIcon.side)
                                 } else {
-                                    BrainIcon()
+                                    HStack(spacing: 1) {
+                                        BarIcon(name: "icloud.and.arrow.up")
+                                        Text(verbatim: "&")
+                                            .font(Compact.small)
+                                        BrainIcon()
+                                    }
                                 }
                                 if !model.waiting.isEmpty {
                                     Text(verbatim: "\(model.waiting.count)")
@@ -416,7 +422,8 @@ struct ItemsView: View {
         Task {
             var failed = 0
             var why = ""
-            for item in taken.saved {
+            // In the order they were photographed, so that rab has them in that order.
+            for item in taken.saved.sorted(by: { $0.createdAt < $1.createdAt }) {
                 do { try await model.recognize(item) } catch { failed += 1; why = error.localizedDescription }
             }
             for listing in taken.listings {

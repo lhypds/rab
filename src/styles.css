@@ -1025,6 +1025,26 @@ a {
   object-fit: cover;
 }
 
+.item-card-photo-whole {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.item-card-photo-whole img {
+  position: relative;
+  object-fit: contain;
+}
+
+/* The photograph again, filling the square behind itself and blurred: a little
+   larger than the square, so the blur's faded rim is outside it. */
+.item-card-photo-whole .item-card-photo-blur {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  transform: scale(1.2);
+  filter: blur(16px);
+}
+
 .item-card-photo svg {
   width: 32px;
   height: 32px;

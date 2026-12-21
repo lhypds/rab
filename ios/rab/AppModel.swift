@@ -513,9 +513,22 @@ final class AppModel {
         guard let api else {
             throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
         }
-        guard let suggestion = try await suggestion(for: item) else { return }
+        guard let (fresh, suggestion) = try await named(item) else { return }
+        if let remoteId = fresh.remoteId {
+            try await api.updateItem(remoteId, Self.recognized(suggestion))
+            if refreshing { await loadListings() }
+        } else {
+            try await publish(fresh, refreshing: refreshing)
+        }
+    }
+
+    /// What the server says the item is, written over what it said before
+    /// on this phone: the item as it is now, and what was said. Nil where
+    /// the server said nothing, or the item was deleted meanwhile.
+    private func named(_ item: SavedItem) async throws -> (SavedItem, Suggestion)? {
+        guard let suggestion = try await suggestion(for: item) else { return nil }
         // Deleted while the server was looking at it.
-        guard var fresh = self.item(item.id) else { return }
+        guard var fresh = self.item(item.id) else { return nil }
         fresh.category = suggestion.category
         fresh.what = String((suggestion.what ?? "").prefix(whatMax))
         fresh.title = suggestion.title
@@ -524,12 +537,7 @@ final class AppModel {
         // before in any of them is written over with the rest.
         fresh.translations = suggestion.translations
         try update(fresh)
-        if let remoteId = fresh.remoteId {
-            try await api.updateItem(remoteId, Self.recognized(suggestion))
-            if refreshing { await loadListings() }
-        } else {
-            try await publish(fresh, refreshing: refreshing)
-        }
+        return (fresh, suggestion)
     }
 
     /// The photograph of an item on rab as a file on this phone, to be shared:
@@ -581,59 +589,81 @@ final class AppModel {
 
     /// Goes through everything on this phone that is not on rab yet: what has
     /// no name is recognized and sent up, and what has one and could not be
-    /// sent before is sent now. A few at a time. It answers with how many it
-    /// could not do, and why the last of them — nothing where all went.
+    /// sent before is sent now. A few at a time (atOnce) are recognized and have their
+    /// photographs sent up, but each is made an item on rab only after the
+    /// one photographed before it: rab has them in the order they were
+    /// photographed. It answers with how many it could not do, and why the
+    /// last of them — nothing where all went.
+    /// How many recognizeAll has under way at once.
+    private static let atOnce = 12
+
     func recognizeAll() async -> (failed: Int, why: String)? {
         guard !recognizingAll else { return nil }
         recognizingAll = true
         defer { recognizingAll = false }
-        let ids = waiting.map(\.id)
+        let ids = waiting.sorted { $0.createdAt < $1.createdAt }.map(\.id)
         var failed = 0
         var why = ""
-        var rest = ids[...]
-        while !rest.isEmpty {
-            let batch = rest.prefix(3)
-            rest = rest.dropFirst(batch.count)
-            let faults = await withTaskGroup(of: Error?.self) { group -> [Error] in
-                for id in batch {
-                    group.addTask { await self.recognizeOrPublish(id) }
-                }
-                var faults: [Error] = []
-                for await fault in group {
-                    if let fault { faults.append(fault) }
-                }
-                return faults
-            }
-            failed += faults.count
-            if let last = faults.last { why = last.localizedDescription }
+        var hopeless = false
+        func fail(_ fault: Error) {
+            failed += 1
+            why = fault.localizedDescription
             // A server that cannot recognize anything, or that nobody is
             // signed in to, will not do the rest either.
-            let hopeless = faults.contains { fault in
-                guard let fault = fault as? APIError else { return fault is URLError }
-                return fault.code == "DESCRIBE_UNAVAILABLE" || fault.status == 401 || fault.status == 0
+            if let fault = fault as? APIError {
+                hopeless = hopeless || fault.code == "DESCRIBE_UNAVAILABLE" || fault.status == 401 || fault.status == 0
+            } else {
+                hopeless = hopeless || fault is URLError
             }
-            if hopeless {
-                failed += rest.count
-                break
+        }
+
+        await withTaskGroup(of: (Int, Result<(SavedItem, ItemBody)?, Error>).self) { group in
+            var started = 0
+            func start() {
+                let index = started
+                started += 1
+                group.addTask {
+                    do { return (index, .success(try await self.readied(ids[index]))) } catch { return (index, .failure(error)) }
+                }
             }
+            while started < min(Self.atOnce, ids.count) { start() }
+
+            // The ones ready, waiting for the ones before them; and the next
+            // to be made an item.
+            var ready: [Int: Result<(SavedItem, ItemBody)?, Error>] = [:]
+            var next = 0
+            for await (index, result) in group {
+                ready[index] = result
+                while let result = ready.removeValue(forKey: next) {
+                    next += 1
+                    switch result {
+                    case .success(let made?):
+                        do { try await create(made.0, made.1, refreshing: false) } catch { fail(error) }
+                    case .success(nil):
+                        break
+                    case .failure(let error):
+                        fail(error)
+                    }
+                }
+                if !hopeless, started < ids.count { start() }
+            }
+            if hopeless { failed += ids.count - started }
         }
         await loadListings()
         return failed == 0 ? nil : (failed, why)
     }
 
-    /// One of them: nil where it went, and what went wrong where it did not.
-    private func recognizeOrPublish(_ id: String) async -> Error? {
-        guard let item = item(id), item.remoteId == nil else { return nil }
-        do {
-            if item.isRecognized {
-                try await publish(item, refreshing: false)
-            } else {
-                try await recognize(item, refreshing: false)
-            }
-            return nil
-        } catch {
-            return error
+    /// One of them made ready to be made an item on rab: named, where it
+    /// has no name yet, and its photographs sent up. Nil where there is
+    /// nothing to do: it is on rab already, or gone, or the server said
+    /// nothing of it.
+    private func readied(_ id: String) async throws -> (SavedItem, ItemBody)? {
+        guard var item = item(id), item.remoteId == nil else { return nil }
+        if !item.isRecognized {
+            guard let (named, _) = try await named(item) else { return nil }
+            item = named
         }
+        return (item, try await sent(item))
     }
 
     // MARK: - items
@@ -717,6 +747,14 @@ final class AppModel {
     /// are its owner's to say on the website, if ever. Where it is goes up
     /// only for a thing collected at one of the account's places.
     func publish(_ item: SavedItem, refreshing: Bool = true) async throws {
+        let body = try await sent(item)
+        try await create(item, body, refreshing: refreshing)
+    }
+
+    /// The first half of putting an item on rab, the slow one: its
+    /// photographs sent up, and what will make it an item there once
+    /// `create` is given it.
+    private func sent(_ item: SavedItem) async throws -> ItemBody {
         guard let api, let store else {
             throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
         }
@@ -754,7 +792,7 @@ final class AppModel {
             let sent = try await upload(image, with: api)
             pictures.append(ImageRef(name: sent.name, thumb: sent.thumb, width: sent.width ?? 1, height: sent.height ?? 1))
         }
-        let body = ItemBody(
+        return ItemBody(
             title: item.title,
             what: item.what ?? "",
             description: item.description ?? "",
@@ -769,6 +807,14 @@ final class AppModel {
             images: pictures,
             spotIds: onto.isEmpty ? nil : onto
         )
+    }
+
+    /// The second half: the item made on rab, its photographs being there
+    /// already. Quick — and what decides where among the others it stands.
+    private func create(_ item: SavedItem, _ body: ItemBody, refreshing: Bool) async throws {
+        guard let api, let store else {
+            throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
+        }
         let created = try await api.createItem(body)
         // Changed, perhaps, while it was going up: only where it is now is new.
         var published = self.item(item.id) ?? item
