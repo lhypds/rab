@@ -185,34 +185,9 @@ function failure(status, data) {
 export const getExport = () => request("/api/account/export");
 export const startExport = () => send("POST", "/api/account/export");
 
-// The newest zip, downloaded: resolves to it as a Blob. `onProgress` is told
-// the share of it that has come, 0 to 1, as it comes.
-export async function downloadExport(onProgress, { signal } = {}) {
-  const response = await fetch("/api/account/export/file", { credentials: "omit", headers: authHeaders(), signal });
-  if (!response.ok) {
-    let data = {};
-    try {
-      data = await response.json();
-    } catch {
-      // Said nothing that can be read.
-    }
-    throw failure(response.status, data);
-  }
-  const total = Number(response.headers.get("Content-Length")) || 0;
-  const reader = response.body.getReader();
-  const chunks = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    received += value.length;
-    if (total) onProgress?.(Math.min(1, received / total));
-  }
-  if (total && received !== total) throw failure(0, { error: "The download was cut short", code: "EXPORT_CUT" });
-  onProgress?.(1);
-  return new Blob(chunks, { type: "application/zip" });
-}
+// A link to the newest zip for the browser to download by itself: { url },
+// good for one download within a minute.
+export const exportLink = () => send("POST", "/api/account/export/link");
 
 // Such a zip sent back, to take the place of everything the account has.
 // Sent with XMLHttpRequest, the one way a browser says how much of what it is

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -98,6 +99,30 @@ export function exportStatus(userId) {
 export function exportFile(userId) {
   const latest = latestOf(userId);
   return latest ? { path: zipFile(userId), name: latest.name } : null;
+}
+
+// A way to download the newest zip with the browser's own download, which
+// cannot carry the session (it is a header the page adds, not a cookie): a
+// ticket, put in the link — random, good for one download, and only for
+// TICKET_MS. It says nothing of whose it is; what it is good for is kept here.
+const TICKET_MS = 60 * 1000;
+const tickets = new Map();
+
+export function exportTicket(userId) {
+  const now = Date.now();
+  for (const [ticket, kept] of tickets) if (kept.expires <= now) tickets.delete(ticket);
+  const ticket = crypto.randomBytes(24).toString("base64url");
+  tickets.set(ticket, { userId, expires: now + TICKET_MS });
+  return ticket;
+}
+
+// The account a ticket is for, and the ticket spent — or null for one that
+// is not known, has been used, or is too old.
+export function spendTicket(ticket) {
+  const kept = tickets.get(String(ticket ?? ""));
+  if (!kept) return null;
+  tickets.delete(String(ticket));
+  return kept.expires > Date.now() ? kept.userId : null;
 }
 
 // A new zip of the account, started — unless one is being packed already.

@@ -108,7 +108,6 @@
     "dataPacking": "Packing",
     "dataPacked": "Your zip is ready",
     "dataDownload": "Download",
-    "dataDownloading": "Downloading",
     "dataDownloadFailed": "The download failed",
     "dataNone": "There is no zip yet"
   },

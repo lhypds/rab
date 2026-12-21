@@ -4,15 +4,15 @@ import { showToast } from "../../ui/index.js";
 
 // What is under way with the account's zip, kept here rather than in the
 // sheet that shows it (AccountData): the sheet can be closed and opened again
-// and nothing stops — the packing goes on on the server, the download and the
-// upload go on in the page — and opened again it shows where they have got.
+// and nothing stops — the packing goes on on the server, the upload goes on in
+// the page — and opened again it shows where they have got. (A download is the
+// browser's own, and nothing of it is kept here.)
 //
 //   status    what the server says: { packing: { share } | null, latest, failed }
-//   download  the share of the newest zip downloaded so far, or null
 //   upload    { kind: "upload" | "import", share } while a zip is being put back
 //   error     the i18n key of what last went wrong, or ""
 
-let state = { status: null, download: null, upload: null, error: "" };
+let state = { status: null, upload: null, error: "" };
 const listeners = new Set();
 
 function set(patch) {
@@ -77,30 +77,22 @@ export async function startPacking() {
   }
 }
 
-function saveBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-// The newest zip, downloaded and saved under the name it was made with.
+// The newest zip, downloaded by the browser itself — into its own downloads,
+// with its own progress, whatever becomes of the page — by way of a link that
+// is good for that one download (see server/backup.js).
 export async function downloadLatest() {
-  const latest = state.status?.latest;
-  if (state.download !== null || !latest) return;
-  set({ download: 0, error: "" });
+  if (!state.status?.latest) return;
+  set({ error: "" });
   try {
-    const blob = await api.downloadExport((share) => set({ download: share }));
-    saveBlob(blob, latest.name);
+    const { url } = await api.exportLink();
+    const link = document.createElement("a");
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   } catch (failure) {
     set({ error: faultOf(failure, "account.dataDownloadFailed") });
     refresh();
-  } finally {
-    set({ download: null });
   }
 }
 
@@ -119,11 +111,11 @@ export async function importZip(file) {
   }
 }
 
-// The page is not left while a zip is on its way from it or to it: leaving
-// would end the download or the upload. (The packing is the server's, and
-// goes on whatever the page does.)
+// The page is not left while a zip is being sent from it: leaving would end
+// the upload. (The packing is the server's, and the download the browser's,
+// and both go on whatever the page does.)
 window.addEventListener("beforeunload", (event) => {
-  if (state.download === null && !state.upload) return;
+  if (!state.upload) return;
   event.preventDefault();
   event.returnValue = "";
 });

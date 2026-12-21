@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { azKey } from "./reading.js";
-import { IMPORT_MAX_BYTES, exportFile, exportStatus, receiveAccountZip, startExport } from "./backup.js";
+import { IMPORT_MAX_BYTES, exportFile, exportStatus, exportTicket, receiveAccountZip, spendTicket, startExport } from "./backup.js";
 import compression from "compression";
 import express from "express";
 import { isAdultCategory } from "../src/utils/categories.js";
@@ -617,12 +617,24 @@ app.post("/api/account/export", requireSession, (req, res) => {
   res.json(exportStatus(req.user.id));
 });
 
-app.get("/api/account/export/file", requireSession, (req, res) => {
-  const file = exportFile(req.user.id);
-  if (!file) return res.status(404).json({ error: "No zip has been made yet", code: "EXPORT_NONE" });
+// A link to the newest zip that the browser can download by itself: the
+// ticket in it stands in for the session, once (see exportTicket).
+app.post("/api/account/export/link", requireSession, (req, res) => {
+  if (!exportFile(req.user.id)) return res.status(404).json({ error: "No zip has been made yet", code: "EXPORT_NONE" });
+  res.json({ url: `/api/account/export/file?ticket=${exportTicket(req.user.id)}` });
+});
+
+// Opened by the browser itself, so it is not a JSON answer that says what
+// went wrong but a line of text — which is what lands in the download bar.
+app.get("/api/account/export/file", (req, res) => {
+  const userId = req.query.ticket ? spendTicket(req.query.ticket) : req.user?.id;
+  if (!userId) return res.status(403).type("text/plain").send("This download link has expired. Download again from your account.");
+  const file = exportFile(userId);
+  if (!file) return res.status(404).type("text/plain").send("No zip has been made yet.");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
   res.download(file.path, file.name, (error) => {
-    if (error && !res.headersSent) res.status(404).json({ error: "No zip has been made yet", code: "EXPORT_NONE" });
+    if (error && !res.headersSent) res.status(404).type("text/plain").send("No zip has been made yet.");
   });
 });
 

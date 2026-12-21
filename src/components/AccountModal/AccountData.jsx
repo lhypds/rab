@@ -38,7 +38,7 @@ function timeOf(iso, lang) {
 // sheet (see dataStore.js), so closing it stops nothing.
 export default function AccountData({ isOpen }) {
   const { t, i18n } = useTranslation();
-  const { status, download, upload, error } = useSyncExternalStore(data.subscribe, data.getState);
+  const { status, upload, error } = useSyncExternalStore(data.subscribe, data.getState);
   // The zip picked to put back, waiting to be confirmed.
   const [picked, setPicked] = useState(null);
   const fileRef = useRef(null);
@@ -73,7 +73,6 @@ export default function AccountData({ isOpen }) {
 
   const packing = status?.packing ?? null;
   const latest = status?.latest ?? null;
-  const downloading = download !== null;
 
   return (
     <div className={styles.contacts}>
@@ -109,12 +108,11 @@ export default function AccountData({ isOpen }) {
               {sizeOf(latest.size)} · {timeOf(latest.createdAt, i18n.language)}
             </span>
           </div>
-          <button type="button" className="small-button" onClick={data.downloadLatest} disabled={downloading}>
+          <button type="button" className="small-button" onClick={data.downloadLatest}>
             {t("account.dataDownload")}
           </button>
         </div>
       )}
-      {downloading && <Progress label={t("account.dataDownloading")} share={download} />}
 
       {picked && !upload && (
         <div className={styles.dataConfirm}>

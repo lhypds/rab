@@ -108,7 +108,6 @@
     "dataPacking": "圧縮中",
     "dataPacked": "zip の準備ができました",
     "dataDownload": "ダウンロード",
-    "dataDownloading": "ダウンロード中",
     "dataDownloadFailed": "ダウンロードに失敗しました",
     "dataNone": "まだ zip がありません"
   },

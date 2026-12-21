@@ -108,7 +108,6 @@
     "dataPacking": "正在打包",
     "dataPacked": "zip 已打包好",
     "dataDownload": "下载",
-    "dataDownloading": "正在下载",
     "dataDownloadFailed": "下载失败",
     "dataNone": "还没有打包好的 zip"
   },
