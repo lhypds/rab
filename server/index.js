@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { azKey } from "./reading.js";
+import { azKey, saveReadings } from "./reading.js";
 import { IMPORT_MAX_BYTES, exportFile, exportStatus, exportTicket, receiveAccountZip, spendTicket, startExport } from "./backup.js";
 import compression from "compression";
 import express from "express";
@@ -2760,12 +2760,13 @@ app.use((error, req, res, _next) => {
   res.status(500).json({ error: "Server error" });
 });
 
-// Stopped (pm2 stop, Ctrl-C): what is held of the public items is written
-// down first, for the next start not to read again the folders changed since.
+// Stopped (pm2 stop, Ctrl-C): what is held of the public items, and the names
+// read into Latin letters, are written down first, for the next start not to read again the folders changed since.
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => {
     try {
       writePublicIndex();
+      saveReadings();
     } catch (error) {
       console.error(error);
     }
