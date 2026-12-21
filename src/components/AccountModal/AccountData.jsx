@@ -38,8 +38,10 @@ function Progress({ label, share }) {
 // Everything the account has, as one zip: kept (export), and put back
 // (import) — the whole of it in place of what is there now, which is asked
 // once more before it is done. The page is loaded again afterwards, for
-// everything on it to be what was put back.
-export default function AccountData({ isOpen, username }) {
+// everything on it to be what was put back. `onBusy` is told while a zip is on
+// its way, for the sheet to refuse to close until it is done: closed, the
+// download would be thrown away, and the upload would go on out of sight.
+export default function AccountData({ isOpen, username, onBusy }) {
   const { t } = useTranslation();
   // { kind: "export" | "upload" | "import", share } while something is under way.
   const [work, setWork] = useState(null);
@@ -59,6 +61,11 @@ export default function AccountData({ isOpen, username }) {
   // Closed while a download is coming: it is let go of. An upload is not —
   // once sent it is the server's to finish.
   useEffect(() => () => exporting.current?.abort(), []);
+
+  const busy = Boolean(work);
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy]);
 
   // The page is not left while a zip is on its way either way.
   useEffect(() => {

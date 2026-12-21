@@ -119,6 +119,8 @@ export function userFolders() {
 // Asked for by id while it is still known which name goes with it.
 export function removeUserDir(userId) {
   fs.rmSync(userDir(userId), { recursive: true, force: true });
+  // And its newest zip, kept apart from the folder (see backup.js).
+  for (const end of [".zip", ".json"]) fs.rmSync(path.join(dataDir, "exports", `${Number(userId)}${end}`), { force: true });
 }
 
 // The folders used to be named after the account's id. One that still is — a

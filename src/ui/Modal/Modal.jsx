@@ -144,8 +144,9 @@ const Modal = ({
   if (!isOpen) return null;
 
   const handleOverlayClick = (e) => {
+    // A sheet withholding onClose is not closed from outside it either.
     if (closeOnOverlay && e.target === e.currentTarget) {
-      onClose();
+      onClose?.();
     }
   };
 

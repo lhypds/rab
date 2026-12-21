@@ -179,11 +179,16 @@ function failure(status, data) {
   return error;
 }
 
-// Everything the account has, as one zip (see server/backup.js): resolves to
-// it as a Blob. `onProgress` is told the share of it that has come, 0 to 1,
-// as it comes — the server says how long it will be before it starts.
-export async function exportAccount(onProgress, { signal } = {}) {
-  const response = await fetch("/api/account/export", { credentials: "omit", headers: authHeaders(), signal });
+// Everything the account has, as one zip (see server/backup.js). It is packed
+// on the server, in the background: started, and asked after —
+// { packing: { share } | null, latest: { name, size, createdAt } | null, failed }.
+export const getExport = () => request("/api/account/export");
+export const startExport = () => send("POST", "/api/account/export");
+
+// The newest zip, downloaded: resolves to it as a Blob. `onProgress` is told
+// the share of it that has come, 0 to 1, as it comes.
+export async function downloadExport(onProgress, { signal } = {}) {
+  const response = await fetch("/api/account/export/file", { credentials: "omit", headers: authHeaders(), signal });
   if (!response.ok) {
     let data = {};
     try {

@@ -78,6 +78,9 @@ export default function AccountModal({ isOpen, onClose }) {
   const [birthParts, setBirthParts] = useState(["", "", ""]);
   const [birthBusy, setBirthBusy] = useState(false);
   const [birthError, setBirthError] = useState("");
+  // Whether a zip of the account is on its way (see AccountData): the sheet
+  // does not close meanwhile.
+  const [dataBusy, setDataBusy] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !user) return undefined;
@@ -259,7 +262,7 @@ export default function AccountModal({ isOpen, onClose }) {
   }
 
   return (
-    <Modal isOpen={isOpen} title={t("account.title")} onClose={onClose} closeOnOverlay wide>
+    <Modal isOpen={isOpen} title={t("account.title")} onClose={dataBusy ? undefined : onClose} closeOnOverlay wide>
       <dl className={styles.facts}>
         <div>
           <dt>{t("account.username")}</dt>
@@ -465,10 +468,10 @@ export default function AccountModal({ isOpen, onClose }) {
       <Locations isOpen={isOpen} />
 
       {/* Everything the account has, as one zip: kept, and put back. */}
-      <AccountData isOpen={isOpen} username={user.username} />
+      <AccountData isOpen={isOpen} username={user.username} onBusy={setDataBusy} />
 
       <div className="modal-actions">
-        <button type="button" className="outline-button" onClick={signOut}>
+        <button type="button" className="outline-button" onClick={signOut} disabled={dataBusy}>
           {t("account.signOut")}
         </button>
       </div>

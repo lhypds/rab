@@ -9,12 +9,17 @@ import { dataDir, userDir } from "./files.js";
 // to keep — and such a zip put back in its place. Everything the account has
 // is in that folder, so the copy is the folder and nothing else.
 //
-// The zip holds the folder as <username>/…, each file stored as it is: the
-// photographs are WebP and gain nothing from squeezing, and a zip of stored
-// files is a size known before the first byte is written, which is what lets
-// the browser say how far along the download is.
+// The zip is packed here, in the background, whether or not anybody is
+// watching: asked for once, it goes on to the end, and what is asked
+// meanwhile is how far it has got (exportStatus). Each account's newest zip is
+// kept in data/exports/ — <id>.zip, with <id>.json saying what it is called,
+// how big it is and when it was made — and may be downloaded as often as is
+// wanted, until the next one is finished and takes its place. It holds the
+// folder as <username>/…, each file stored as it is: the photographs are WebP
+// and gain nothing from squeezing.
 
 const IMPORTS_DIR = path.join(dataDir, "cache", "imports");
+const EXPORTS_DIR = path.join(dataDir, "exports");
 // A zip taken back is at most this big as sent, and unpacks to at most this
 // much — a ceiling on a mistake, a photo library picked by accident.
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024 * 1024;
@@ -48,47 +53,95 @@ function dosTime(date) {
   };
 }
 
-// The account's folder, written to `res` as a zip as it is read. The length
-// is said first (Content-Length), so the browser can show its progress.
-export async function sendAccountZip(userId, res) {
+// A zip half written when the server stopped is no zip: gone at the start.
+try {
+  for (const name of fs.readdirSync(EXPORTS_DIR)) {
+    if (name.endsWith(".part")) fs.rmSync(path.join(EXPORTS_DIR, name), { force: true });
+  }
+} catch {
+  // No exports yet.
+}
+
+const zipFile = (userId) => path.join(EXPORTS_DIR, `${userId}.zip`);
+const aboutFile = (userId) => path.join(EXPORTS_DIR, `${userId}.json`);
+
+// The zips being packed, by account: { done, total } in bytes of the files
+// read so far and of all of them. And the accounts whose last one failed.
+const packing = new Map();
+const failed = new Set();
+
+// The newest finished zip of an account — { name, size, createdAt } — or null.
+function latestOf(userId) {
+  try {
+    const about = JSON.parse(fs.readFileSync(aboutFile(userId), "utf8"));
+    if (!fs.existsSync(zipFile(userId))) return null;
+    return { name: String(about.name), size: Number(about.size), createdAt: String(about.createdAt) };
+  } catch {
+    return null;
+  }
+}
+
+// How things stand: the zip being packed and how far it has got (0 to 1), the
+// newest one finished, and whether the last one asked for failed.
+export function exportStatus(userId) {
+  const job = packing.get(userId);
+  return {
+    packing: job ? { share: job.total > 0 ? Math.min(1, job.done / job.total) : 0 } : null,
+    latest: latestOf(userId),
+    failed: failed.has(userId),
+  };
+}
+
+// The newest zip, to be sent: { path, name }, or null.
+export function exportFile(userId) {
+  const latest = latestOf(userId);
+  return latest ? { path: zipFile(userId), name: latest.name } : null;
+}
+
+// A new zip of the account, started — unless one is being packed already.
+// Resolves at once; the packing goes on by itself.
+export function startExport(userId) {
+  if (packing.has(userId)) return;
+  const job = { done: 0, total: 0 };
+  packing.set(userId, job);
+  failed.delete(userId);
+  pack(userId, job)
+    .catch((error) => {
+      console.error(error);
+      failed.add(userId);
+    })
+    .finally(() => packing.delete(userId));
+}
+
+async function pack(userId, job) {
   const dir = userDir(userId);
   const root = path.basename(dir);
+  // Named after the account and the second it was asked for, in Unix time.
+  const name = `${root}_${Math.floor(Date.now() / 1000)}.zip`;
   const files = (await filesUnder(dir)).map((file) => ({ ...file, entry: Buffer.from(`${root}/${file.name}`, "utf8") }));
-  let total = 22;
-  for (const file of files) total += 30 + 46 + file.entry.length * 2 + file.size;
-  if (files.length > ENTRIES_MAX || total > 0xffffffff) {
-    return res.status(413).json({ error: "Too much to put in one zip", code: "EXPORT_TOO_BIG" });
-  }
-  res.status(200);
-  res.setHeader("Content-Type", "application/zip");
-  res.setHeader("Content-Length", String(total));
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(root)}.zip`);
-
-  const write = (bytes) =>
-    new Promise((resolve, reject) => {
-      if (res.destroyed) return reject(new Error("closed"));
-      if (res.write(bytes)) return resolve();
-      const done = () => {
-        res.off("close", closed);
-        resolve();
-      };
-      const closed = () => {
-        res.off("drain", done);
-        reject(new Error("closed"));
-      };
-      res.once("drain", done);
-      res.once("close", closed);
-    });
-
+  job.total = files.reduce((sum, file) => sum + file.size, 0);
+  if (files.length > ENTRIES_MAX) throw new Error(`rab: too many files in ${dir} for one zip`);
+  await fsp.mkdir(EXPORTS_DIR, { recursive: true });
+  const partial = `${zipFile(userId)}.${process.pid}.${Date.now()}.part`;
+  const out = await fsp.open(partial, "w");
   const central = [];
   let offset = 0;
+  let count = 0;
   try {
     for (const file of files) {
-      const data = await fsp.readFile(file.full);
-      // Changed since it was measured: the length said would be a lie, so the
-      // download is cut short rather than handed over broken.
-      if (data.length !== file.size) throw new Error(`${file.full} changed while it was being sent`);
+      let data;
+      try {
+        data = await fsp.readFile(file.full);
+      } catch (error) {
+        // Gone since the folder was read — a picture moved, a file rewritten
+        // under another name: left out, as it is no longer there.
+        if (error.code === "ENOENT") {
+          job.done += file.size;
+          continue;
+        }
+        throw error;
+      }
+      if (offset + 30 + file.entry.length + data.length > 0xffffffff) throw new Error(`rab: ${dir} is too big for one zip`);
       const crc = zlib.crc32(data);
       const { time, date } = dosTime(file.mtime);
       const local = Buffer.alloc(30);
@@ -117,23 +170,30 @@ export async function sendAccountZip(userId, res) {
       header.writeUInt16LE(file.entry.length, 28);
       header.writeUInt32LE(offset, 42);
       central.push(header, file.entry);
-      await write(Buffer.concat([local, file.entry]));
-      await write(data);
+      await out.write(Buffer.concat([local, file.entry]));
+      await out.write(data);
       offset += 30 + file.entry.length + data.length;
+      count += 1;
+      job.done += file.size;
     }
     const centralBytes = Buffer.concat(central);
     const end = Buffer.alloc(22);
     end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(files.length, 8);
-    end.writeUInt16LE(files.length, 10);
+    end.writeUInt16LE(count, 8);
+    end.writeUInt16LE(count, 10);
     end.writeUInt32LE(centralBytes.length, 12);
     end.writeUInt32LE(offset, 16);
-    await write(Buffer.concat([centralBytes, end]));
-    res.end();
+    await out.write(Buffer.concat([centralBytes, end]));
+    await out.close();
   } catch (error) {
-    if (error.message !== "closed") console.error(error);
-    res.destroy();
+    await out.close().catch(() => {});
+    await fsp.rm(partial, { force: true });
+    throw error;
   }
+  const { size } = await fsp.stat(partial);
+  // The new one takes the old one's place only now it is whole.
+  await fsp.rename(partial, zipFile(userId));
+  await fsp.writeFile(aboutFile(userId), `${JSON.stringify({ name, size, createdAt: new Date().toISOString() }, null, 2)}\n`);
 }
 
 // A name in the zip as the pieces of a path inside the folder, or null for
@@ -266,7 +326,7 @@ function dropOthers(root, userId, ownerOf) {
 
 const importing = new Set();
 
-// A zip made by sendAccountZip, sent back in `req`, put in the place of the
+// A zip made by startExport, sent back in `req`, put in the place of the
 // account's folder as it is now. It has to be a copy of this same account —
 // its user.json says the same id — and the account keeps the password and the
 // address it has now. Everything the server holds of the account is read

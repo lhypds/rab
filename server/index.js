@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { azKey } from "./reading.js";
-import { IMPORT_MAX_BYTES, receiveAccountZip, sendAccountZip } from "./backup.js";
+import { IMPORT_MAX_BYTES, exportFile, exportStatus, receiveAccountZip, startExport } from "./backup.js";
 import compression from "compression";
 import express from "express";
 import { isAdultCategory } from "../src/utils/categories.js";
@@ -604,11 +604,29 @@ app.put("/api/account/birthdate", requireSession, (req, res) => {
 });
 
 // Everything the signed-in account has — its whole folder, data/users/<username>/
-// — as one zip to keep (GET), and such a zip put back in its place (POST, the
-// zip itself as the body). See backup.js.
-app.get("/api/account/export", requireSession, (req, res, next) => {
-  sendAccountZip(req.user.id, res).catch(next);
+// — as one zip to keep, and such a zip put back in its place. See backup.js.
+// A zip is packed in the background once asked for (POST), and how far it has
+// got and the newest one finished are asked after (GET); the newest one is
+// downloaded from /file, as often as wanted, until the next one replaces it.
+app.get("/api/account/export", requireSession, (req, res) => {
+  res.json(exportStatus(req.user.id));
 });
+
+app.post("/api/account/export", requireSession, (req, res) => {
+  startExport(req.user.id);
+  res.json(exportStatus(req.user.id));
+});
+
+app.get("/api/account/export/file", requireSession, (req, res) => {
+  const file = exportFile(req.user.id);
+  if (!file) return res.status(404).json({ error: "No zip has been made yet", code: "EXPORT_NONE" });
+  res.setHeader("Cache-Control", "no-store");
+  res.download(file.path, file.name, (error) => {
+    if (error && !res.headersSent) res.status(404).json({ error: "No zip has been made yet", code: "EXPORT_NONE" });
+  });
+});
+
+// The zip itself as the body.
 
 app.post("/api/account/import", requireSession, async (req, res) => {
   if (Number(req.headers["content-length"] ?? 0) > IMPORT_MAX_BYTES) {
