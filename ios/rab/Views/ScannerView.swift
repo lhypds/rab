@@ -101,7 +101,9 @@ struct ScannerView: View {
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.dark)
         .statusBarHidden()
-        .fullScreenCover(item: $looking) { PhotoViewer(photos: $0) }
+        .fullScreenCover(item: $looking) { photos in
+            PhotoViewer(photos: photos, removesAll: true) { index in removeTaken(at: index) }
+        }
         .onAppear {
             scanner.start()
             locator.start()
@@ -299,6 +301,23 @@ struct ScannerView: View {
             }
         }
         dismiss()
+    }
+
+    /// One of the photographs taken since the camera was opened, deleted from
+    /// the viewer: thrown away where it was put by for an item, and the item
+    /// it was collected as deleted where it was one.
+    private func removeTaken(at index: Int) {
+        guard taken.indices.contains(index) else { return }
+        let file = taken.remove(at: index)
+        if keep != nil {
+            try? FileManager.default.removeItem(at: file)
+        } else if let id = collected.first(where: { id in model.item(id).flatMap { model.store?.photoURL($0) } == file }),
+                  let item = model.item(id) {
+            collected.removeAll { $0 == id }
+            model.delete(item)
+        }
+        count = taken.count
+        last = taken.last.flatMap { UIImage(contentsOfFile: $0.path) }
     }
 
     /// Keeps what the camera is pointed at: the next frame's object goes into

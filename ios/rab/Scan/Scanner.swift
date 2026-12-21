@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import CoreMotion
 import SwiftUI
 import UIKit
 
@@ -39,6 +40,11 @@ final class Scanner: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     private var lastLook = Date.distantPast
     private var lastSeen = Date.distantPast
     private var waiting: ((UIImage?) -> Void)?
+    /// Which way up the phone is held, from gravity: the app stays upright
+    /// on the screen, but a photograph taken with the phone on its side is
+    /// turned to stand the way the thing stood. Read on `queue`.
+    private let motion = CMMotionManager()
+    private var heldAs: CGImagePropertyOrientation = .up
 
     /// How often the picture is looked at for an object: often enough for the
     /// border to follow the hand, seldom enough to leave the phone cool.
@@ -69,8 +75,32 @@ final class Scanner: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     }
 
     func stop() {
+        motion.stopDeviceMotionUpdates()
         queue.async {
             if self.session.isRunning { self.session.stopRunning() }
+        }
+    }
+
+    /// Follows gravity, to know which way up the phone is held. Held flat —
+    /// gravity through the screen — it is left as it was last.
+    private func followGravity() {
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        motion.deviceMotionUpdateInterval = 0.2
+        let updates = OperationQueue()
+        updates.underlyingQueue = queue
+        motion.startDeviceMotionUpdates(to: updates) { [weak self] data, _ in
+            guard let self, let gravity = data?.gravity else { return }
+            let x = gravity.x, y = gravity.y
+            // Clearly on one side or the other, not near the diagonal.
+            guard max(abs(x), abs(y)) > 0.5, abs(abs(x) - abs(y)) > 0.2 else { return }
+            if abs(y) > abs(x) {
+                self.heldAs = y < 0 ? .up : .down
+            } else {
+                // Its top to the left (gravity toward its left side): what
+                // was up stands at the frame's right, and is turned back
+                // a quarter to the left. To the right, the other way.
+                self.heldAs = x < 0 ? .left : .right
+            }
         }
     }
 
@@ -84,7 +114,10 @@ final class Scanner: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
                 self.configured = true
             }
             if !self.session.isRunning { self.session.startRunning() }
-            DispatchQueue.main.async { self.state = .running }
+            DispatchQueue.main.async {
+                self.state = .running
+                self.followGravity()
+            }
         }
     }
 
@@ -153,7 +186,9 @@ final class Scanner: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
                 height: box.height * whole.extent.height
             ).integral.intersection(whole.extent)
         }
-        guard let rendered = context.createCGImage(whole, from: area) else { return nil }
+        // Turned the way the phone was held, so that it stands upright.
+        let turned = whole.cropped(to: area).oriented(heldAs)
+        guard let rendered = context.createCGImage(turned, from: turned.extent) else { return nil }
         return UIImage(cgImage: rendered)
     }
 }

@@ -417,13 +417,17 @@ struct PhotoViewer: View {
     /// item's page lets it be: the bin at the top is then there, for every
     /// photograph but an only one.
     var remove: ((Int) async throws -> Void)? = nil
+    /// The bin is there for an only one too: the photographs are not an
+    /// item's, which must keep one, but ones just taken.
+    var removesAll = false
     @State private var shown: Int
     @State private var confirming = false
     @State private var removing = false
     @State private var error: String?
 
-    init(photos: ViewedPhotos, remove: ((Int) async throws -> Void)? = nil) {
+    init(photos: ViewedPhotos, removesAll: Bool = false, remove: ((Int) async throws -> Void)? = nil) {
         self.photos = photos
+        self.removesAll = removesAll
         self.remove = remove
         _shown = State(initialValue: photos.first)
     }
@@ -472,7 +476,7 @@ struct PhotoViewer: View {
                     .accessibilityLabel("Share the photo")
                 }
                 // The bin: this photograph off the item. Not an only one.
-                if remove != nil, photos.urls.count > 1 {
+                if remove != nil, removesAll || photos.urls.count > 1 {
                     Button {
                         confirming = true
                     } label: {
