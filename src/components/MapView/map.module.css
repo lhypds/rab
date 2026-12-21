@@ -420,6 +420,11 @@
   border: 1px solid var(--ink);
 }
 
+/* The lists being brought: word of it at the frame's foot (see ui/Toast). */
+.loadingFrame {
+  position: relative;
+}
+
 /* On a phone the lists stand one over the other: the name of the area, the
    box, the category, and under them the items in one column
    that scrolls down. The list of categories is put away. */

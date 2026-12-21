@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import * as api from "../../api.js";
-import { Link, Select, showToast, useLocation, useNavigate, useSearchParams } from "../../ui/index.js";
+import { Link, Select, ToastIn, showToast, useLocation, useNavigate, useSearchParams } from "../../ui/index.js";
 import { iconMarkup, markOf } from "../../utils/categoryIcons.js";
 import { priceLine, requestBudget, requestDates } from "../../utils/format.js";
 import { contactHref } from "../../utils/dialing.js";
@@ -254,6 +254,20 @@ function keptKind() {
 // where the area's own ground is not known: about thirty kilometres.
 const REQUEST_NEAR = 0.3;
 
+
+// True once value has stood true for ms, and false again as soon as it is not.
+function useLate(value, ms) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!value) {
+      setLate(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setLate(true), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return value && late;
+}
 export default function MapView({ view = "map", query = "", onQuery, active = true }) {
   // Read as lists rather than on the map: the same area and the same items,
   // with the map put away (not taken down — it is where it was on the way
@@ -377,6 +391,9 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
   // While what is offered is being asked for — the first time, or again for
   // somewhere else. As lists the frame stands empty then, saying so.
   const [fetching, setFetching] = useState(false);
+  // While the pins for the window are being asked for — the first time, and
+  // again whenever a move takes the window past what was held.
+  const [asking, setAsking] = useState(false);
 
   // Offers or requests: the switch at the map's left. Requests are few, and
   // are asked for whole when the switch is first turned to them; the pins are
@@ -908,6 +925,7 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
       const whole = box.east - box.west >= 360;
       controller?.abort();
       controller = new AbortController();
+      setAsking(true);
       api
         .getItems(
           {
@@ -924,11 +942,13 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
           setItems(data.items ?? []);
           setLoaded(true);
           setFailed(false);
+          setAsking(false);
         })
         .catch((error) => {
           if (cancelled || error?.name === "AbortError") return;
           setLoaded(true);
           setFailed(true);
+          setAsking(false);
         });
     }
 
@@ -1044,6 +1064,11 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
   useEffect(() => {
     mapRef.current?.setLanguage?.(mapLanguage(lang));
   }, [lang]);
+
+  // While the map's content is coming — the map itself before its first pins,
+  // then the pins for a new window, or the requests when turned to them — word
+  // of it at the foot of the map (see loadingToast).
+  const mapLoading = !loaded || asking || (requesting && requests === null);
 
   /* --------------------------------------------------------------- the area */
 
@@ -1816,6 +1841,11 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
     );
   }
 
+  // Said at the foot of whichever is being filled, the map or the lists, once
+  // it has taken long enough to notice: a quick answer does not flash.
+  const loadingLate = useLate(listing ? !listed || fetching || switching : mapLoading, 200);
+  const loadingToast = loadingLate && <ToastIn>{t("common.loading")}…</ToastIn>;
+
   return (
     <div className={listing ? `${styles.layout} ${styles.listing}` : styles.layout}>
       {/* Beside the map, where the reader is: the name of the area they stand
@@ -2002,10 +2032,10 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
           rowWheel). */}
       {listing &&
         (!listed || fetching || switching ? (
-          // Being brought: the frame the columns will stand in, and in the
-          // middle of it word that they are coming.
-          <div className={`${styles.sideEmpty} ${styles.tilesEmpty}`} role="status">
-            <p>{t("common.loading")}</p>
+          // Being brought: the frame the columns will stand in, and at its
+          // foot word that they are coming.
+          <div className={`${styles.sideEmpty} ${styles.tilesEmpty} ${styles.loadingFrame}`}>
+            {loadingToast}
           </div>
         ) : listed.length > 0 ? (
           <ul
@@ -2044,6 +2074,7 @@ export default function MapView({ view = "map", query = "", onQuery, active = tr
 
       <section className={`${styles.frame} map-frame`} aria-label={t("map.title")}>
         <div ref={containerRef} className={styles.container} />
+        {!listing && mapLoading && loadingToast}
 
         <MapTools
           onZoomIn={() => mapRef.current?.zoomIn()}

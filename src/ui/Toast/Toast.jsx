@@ -41,4 +41,13 @@ const Toast = () => {
   return <div className={styles.toast} style={POSITION_STYLES[position]}>{message}</div>;
 };
 
+// The same toast, standing at the foot of one part of the page rather than of
+// the window: put inside a box that is positioned, and shown for as long as it
+// is drawn.
+export const ToastIn = ({ children, className = "" }) => (
+  <div className={`${styles.toast} ${styles.inside} ${className}`} role="status">
+    {children}
+  </div>
+);
+
 export default Toast;
