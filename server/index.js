@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { azKey } from "./reading.js";
+import { IMPORT_MAX_BYTES, receiveAccountZip, sendAccountZip } from "./backup.js";
 import compression from "compression";
 import express from "express";
 import { isAdultCategory } from "../src/utils/categories.js";
@@ -93,6 +94,8 @@ const {
   publicIndexReady,
   warmPublicKeys,
   getBirthdate,
+  itemOwnerId,
+  reloadAccount,
   isAdult,
   setBirthdate,
   ADMIN_ID,
@@ -598,6 +601,26 @@ app.put("/api/account/birthdate", requireSession, (req, res) => {
   }
   setBirthdate(req.user.id, wanted || null);
   res.json({ birthdate: getBirthdate(req.user.id), adult: isAdult(req.user.id) });
+});
+
+// Everything the signed-in account has — its whole folder, data/users/<username>/
+// — as one zip to keep (GET), and such a zip put back in its place (POST, the
+// zip itself as the body). See backup.js.
+app.get("/api/account/export", requireSession, (req, res, next) => {
+  sendAccountZip(req.user.id, res).catch(next);
+});
+
+app.post("/api/account/import", requireSession, async (req, res) => {
+  if (Number(req.headers["content-length"] ?? 0) > IMPORT_MAX_BYTES) {
+    return res.status(413).json({ error: "The zip is too big", code: "IMPORT_TOO_BIG" });
+  }
+  try {
+    await receiveAccountZip(req.user.id, req, { ownerOf: itemOwnerId, reload: reloadAccount });
+    res.status(204).end();
+  } catch (error) {
+    if (!error.status) console.error(error);
+    if (!res.headersSent) res.status(error.status ?? 500).json({ error: error.status ? error.message : "The zip could not be taken in", code: error.code ?? "IMPORT_FAILED" });
+  }
 });
 
 // Who somebody is: when they joined, how the people they have dealt with rate

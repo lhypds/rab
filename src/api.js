@@ -168,6 +168,75 @@ export const getSpotChoices = ({ shared = false, q = "" } = {}) =>
 // it is reached: `verify` is whether a new one is proved by a code mailed to
 // it, which is then asked for first and sent back with the address.
 export const getAccount = () => request("/api/account");
+
+// What went wrong with an answer that is not the one asked for, as request()
+// says it.
+function failure(status, data) {
+  if (status === 401 && data?.code === "LOGIN_REQUIRED") dropSession();
+  const error = new Error(data?.error || "Request failed");
+  error.status = status;
+  error.code = data?.code;
+  return error;
+}
+
+// Everything the account has, as one zip (see server/backup.js): resolves to
+// it as a Blob. `onProgress` is told the share of it that has come, 0 to 1,
+// as it comes — the server says how long it will be before it starts.
+export async function exportAccount(onProgress, { signal } = {}) {
+  const response = await fetch("/api/account/export", { credentials: "omit", headers: authHeaders(), signal });
+  if (!response.ok) {
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      // Said nothing that can be read.
+    }
+    throw failure(response.status, data);
+  }
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    if (total) onProgress?.(Math.min(1, received / total));
+  }
+  if (total && received !== total) throw failure(0, { error: "The download was cut short", code: "EXPORT_CUT" });
+  onProgress?.(1);
+  return new Blob(chunks, { type: "application/zip" });
+}
+
+// Such a zip sent back, to take the place of everything the account has.
+// Sent with XMLHttpRequest, the one way a browser says how much of what it is
+// sending has gone: `onProgress` is told the share, 0 to 1. Resolves once the
+// server has taken it in.
+export function importAccount(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/account/import");
+    for (const [key, value] of Object.entries(authHeaders())) xhr.setRequestHeader(key, value);
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.upload.onload = () => onProgress?.(1);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // See above.
+      }
+      reject(failure(xhr.status, data));
+    };
+    xhr.onerror = () => reject(failure(0, { error: "The upload failed", code: "IMPORT_CUT" }));
+    xhr.send(file);
+  });
+}
 export const sendEmailCode = (email, lang) => send("POST", "/api/account/email/code", { email, lang });
 export const setAccountEmail = (email, code) => send("PUT", "/api/account/email", { email, code });
 export const setBirthdate = (birthdate) => send("PUT", "/api/account/birthdate", { birthdate });

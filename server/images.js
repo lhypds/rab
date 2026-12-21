@@ -39,6 +39,14 @@ export function carriedPictures(lookup) {
   carried = lookup;
 }
 
+// What is known of where each picture is, let go of: an account's folder has
+// been put back whole from a copy (see backup.js), and the disk is read again
+// the next time a picture is asked for.
+export function forgetImagePlaces() {
+  places = null;
+  waiting.clear();
+}
+
 function survey() {
   places = new Map();
   waiting.clear();

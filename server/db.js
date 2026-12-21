@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { SOURCE_FILE, accountFolders, allItemFolders, isInPlace, itemFolderChanged, itemFolders, readItem, readItemForIndex, readItemIndexFile, readItemsForIndexSoon, rebuildItemIndex, spotFolders, writeItemIndex, moveItemDir, nameFolders, readAnyItem, readItemSource, readItems, readList, readRequests, removeRequestDir, moveRequestDir, writeRequest, moveSpotDir, moveOldSpots, readOldSpots, readRecord, removeItemDir, removeUserDir, renameNumberedFolders, userFolders, writeItem, writeItemFolder, writeList, writeRecord } from "./files.js";
 import { ADULT_AGE, ageOn } from "../src/utils/categories.js";
-import { carriedPictures } from "./images.js";
+import { carriedPictures, forgetImagePlaces } from "./images.js";
 import { moveIntoFolders, moveItemsIntoFolders, renameItemFolders, migrateItemFiles, renumberAccounts } from "./migrate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -759,55 +759,105 @@ function load() {
   bookingsById.clear();
   messagesByUser.clear();
   for (const userId of userFolders()) {
-    // An account's spots from when they were stores or pages, in stores/,
-    // in pages/ or in one list, moved to spots/.
-    moveOldSpots(userId);
-    // The public account's items are not read: a few lines of each are.
-    const indexed = userId === PUBLIC_ID;
-    if (indexed) loadPublicIndex();
-    for (const item of readItems(userId, { indexed })) {
-      itemsById.set(item.id, { ...perUnit(item), ownerId: userId });
-      if (item.was) idByOldId.set(String(item.was), item.id);
-      // One deleted from before deleted items were moved to deleted/, still
-      // in items/ or spots/: written, and so moved, where it belongs.
-      if (item.deletedAt && !isInPlace(userId, item)) changedItem(itemsById.get(item.id));
-    }
-    // Its spots from before spots were items, made items, and written so.
-    for (const old of readOldSpots(userId)) {
-      let id = old.id;
-      if (itemsById.has(id)) {
-        let stamp = Number(id) || Date.now();
-        while (itemsById.has(String(stamp))) stamp += 1;
-        moveSpotDir(userId, id, String(stamp));
-        id = String(stamp);
-      }
-      const spot = spotFromOld({ ...old, id }, userId);
-      itemsById.set(id, spot);
-      if (spot.was) idByOldId.set(String(spot.was), id);
-      changedItem(spot);
-    }
-    // Both sides hold the booking; should the two ever differ, the one changed
-    // last is the one that is right.
-    for (const booking of readList(userId, "bookings.json")) {
-      const known = bookingsById.get(booking.id);
-      if (!known || booking.updatedAt > known.updatedAt) bookingsById.set(booking.id, booking);
-    }
+    loadItems(userId);
+    loadBookings(userId);
     messagesByUser.set(userId, readList(userId, "messages.json"));
   }
-  // Somebody else's, found in the folder of the account that wrote it down —
-  // from before such items were the public account's: it is the public
-  // account's from here on, and its folder goes there with it.
-  for (const item of itemsById.values()) {
-    if (item.shared !== true || item.ownerId === PUBLIC_ID) continue;
-    const from = item.ownerId;
-    item.ownerId = PUBLIC_ID;
-    changedItem(item, from);
+  for (const item of itemsById.values()) toPublic(item);
+  countIds();
+}
+
+// One account's items and spots, read from its folder into what is held.
+function loadItems(userId) {
+  // An account's spots from when they were stores or pages, in stores/,
+  // in pages/ or in one list, moved to spots/.
+  moveOldSpots(userId);
+  // The public account's items are not read: a few lines of each are.
+  const indexed = userId === PUBLIC_ID;
+  if (indexed) loadPublicIndex();
+  for (const item of readItems(userId, { indexed })) {
+    itemsById.set(item.id, { ...perUnit(item), ownerId: userId });
+    if (item.was) idByOldId.set(String(item.was), item.id);
+    // One deleted from before deleted items were moved to deleted/, still
+    // in items/ or spots/: written, and so moved, where it belongs.
+    if (item.deletedAt && !isInPlace(userId, item)) changedItem(itemsById.get(item.id));
   }
+  // Its spots from before spots were items, made items, and written so.
+  for (const old of readOldSpots(userId)) {
+    let id = old.id;
+    if (itemsById.has(id)) {
+      let stamp = Number(id) || Date.now();
+      while (itemsById.has(String(stamp))) stamp += 1;
+      moveSpotDir(userId, id, String(stamp));
+      id = String(stamp);
+    }
+    const spot = spotFromOld({ ...old, id }, userId);
+    itemsById.set(id, spot);
+    if (spot.was) idByOldId.set(String(spot.was), id);
+    changedItem(spot);
+  }
+}
+
+// Both sides hold the booking; should the two ever differ, the one changed
+// last is the one that is right.
+function loadBookings(userId) {
+  for (const booking of readList(userId, "bookings.json")) {
+    const known = bookingsById.get(booking.id);
+    if (!known || booking.updatedAt > known.updatedAt) bookingsById.set(booking.id, booking);
+  }
+}
+
+// Somebody else's, found in the folder of the account that wrote it down —
+// from before such items were the public account's: it is the public
+// account's from here on, and its folder goes there with it.
+function toPublic(item) {
+  if (item.shared !== true || item.ownerId === PUBLIC_ID) return;
+  const from = item.ownerId;
+  item.ownerId = PUBLIC_ID;
+  changedItem(item, from);
+}
+
+function countIds() {
   lastBookingId = Math.max(0, ...bookingsById.keys());
   lastMessageId = 0;
   for (const lines of messagesByUser.values()) {
     for (const line of lines) lastMessageId = Math.max(lastMessageId, line.id);
   }
+}
+
+// Whose the item (or spot) with this id is, where one is held: asked of the
+// folders an account brings back with it (see backup.js), so that one that is
+// somebody else's by now is not taken back.
+export function itemOwnerId(id) {
+  return itemsById.peek(String(id))?.ownerId ?? null;
+}
+
+// One account's folder put back from a copy of it (see backup.js): what is
+// held of the account is let go of and read again from the folder as it now
+// is — its items and spots, its side of every conversation, its requests —
+// and the bookings are read again from every side, the other side's copy of
+// one being as good as the account's own. Only between changes: nothing is
+// waiting to be written.
+export function reloadAccount(userId) {
+  if (depth > 0 || unsaved.size > 0 || unsavedItems.size > 0) throw new Error("rab: an account was reloaded with changes not written");
+  const gone = new Set();
+  for (const [id, item] of [...itemsById]) {
+    if (item.ownerId !== userId) continue;
+    itemsById.delete(id);
+    gone.add(id);
+  }
+  for (const [was, id] of [...idByOldId]) if (gone.has(id)) idByOldId.delete(was);
+  loadItems(userId);
+  for (const item of itemsById.values()) if (item.ownerId === userId) toPublic(item);
+  bookedMemo = null;
+  bookingsById.clear();
+  for (const each of userFolders()) loadBookings(each);
+  messagesByUser.set(userId, readList(userId, "messages.json"));
+  countIds();
+  requestsById = null;
+  ensureDefaultSpots();
+  save();
+  forgetImagePlaces();
 }
 
 // A spot as it was kept before spots were items — a name, a word about it,

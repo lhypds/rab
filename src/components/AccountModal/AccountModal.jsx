@@ -6,6 +6,7 @@ import { dialCodeOf, dialCodes, splitDialCode } from "../../utils/dialing.js";
 import { formatDate, formatUsername } from "../../utils/format.js";
 import { useRegion } from "../../utils/region.js";
 import { useAuth } from "../AuthProvider/index.js";
+import AccountData from "./AccountData.jsx";
 import Locations from "./Locations.jsx";
 import styles from "./account.module.css";
 
@@ -462,6 +463,9 @@ export default function AccountModal({ isOpen, onClose }) {
 
       {/* The places the user keeps to put items at. */}
       <Locations isOpen={isOpen} />
+
+      {/* Everything the account has, as one zip: kept, and put back. */}
+      <AccountData isOpen={isOpen} username={user.username} />
 
       <div className="modal-actions">
         <button type="button" className="outline-button" onClick={signOut}>
