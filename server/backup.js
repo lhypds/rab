@@ -25,6 +25,8 @@ const EXPORTS_DIR = path.join(dataDir, "exports");
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const UNPACKED_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 const ENTRIES_MAX = 0xffff;
+// How much of a file is copied into a zip at a time.
+const CHUNK_BYTES = 4 * 1024 * 1024;
 const USER_FILE = "user.json";
 
 // Every file under `dir`, as [relative path with "/", full path, size, mtime].
@@ -129,9 +131,9 @@ async function pack(userId, job) {
   let count = 0;
   try {
     for (const file of files) {
-      let data;
+      let input;
       try {
-        data = await fsp.readFile(file.full);
+        input = await fsp.open(file.full, "r");
       } catch (error) {
         // Gone since the folder was read — a picture moved, a file rewritten
         // under another name: left out, as it is no longer there.
@@ -141,8 +143,7 @@ async function pack(userId, job) {
         }
         throw error;
       }
-      if (offset + 30 + file.entry.length + data.length > 0xffffffff) throw new Error(`rab: ${dir} is too big for one zip`);
-      const crc = zlib.crc32(data);
+      const start = offset;
       const { time, date } = dosTime(file.mtime);
       const local = Buffer.alloc(30);
       local.writeUInt32LE(0x04034b50, 0);
@@ -151,11 +152,37 @@ async function pack(userId, job) {
       local.writeUInt16LE(0, 8); // stored
       local.writeUInt16LE(time, 10);
       local.writeUInt16LE(date, 12);
-      local.writeUInt32LE(crc, 14);
-      local.writeUInt32LE(data.length, 18);
-      local.writeUInt32LE(data.length, 22);
       local.writeUInt16LE(file.entry.length, 26);
       local.writeUInt16LE(0, 28);
+      await out.write(Buffer.concat([local, file.entry]), 0, 30 + file.entry.length, offset);
+      offset += 30 + file.entry.length;
+      // Copied a piece at a time, so a big file is neither held whole nor
+      // silent about how far it has got; its CRC and length, known only at
+      // the end, are written into its header afterwards.
+      let crc = 0;
+      let length = 0;
+      const chunk = Buffer.alloc(CHUNK_BYTES);
+      try {
+        for (;;) {
+          const { bytesRead } = await input.read(chunk, 0, CHUNK_BYTES, null);
+          if (bytesRead === 0) break;
+          const piece = chunk.subarray(0, bytesRead);
+          crc = zlib.crc32(piece, crc);
+          await out.write(piece, 0, bytesRead, offset);
+          offset += bytesRead;
+          length += bytesRead;
+          if (offset > 0xffffffff) throw new Error(`rab: ${dir} is too big for one zip`);
+          job.done += bytesRead;
+        }
+      } finally {
+        await input.close();
+      }
+      job.done += Math.max(0, file.size - length);
+      const sizes = Buffer.alloc(12);
+      sizes.writeUInt32LE(crc, 0);
+      sizes.writeUInt32LE(length, 4);
+      sizes.writeUInt32LE(length, 8);
+      await out.write(sizes, 0, 12, start + 14);
       const header = Buffer.alloc(46);
       header.writeUInt32LE(0x02014b50, 0);
       header.writeUInt16LE(20, 4);
@@ -165,16 +192,12 @@ async function pack(userId, job) {
       header.writeUInt16LE(time, 12);
       header.writeUInt16LE(date, 14);
       header.writeUInt32LE(crc, 16);
-      header.writeUInt32LE(data.length, 20);
-      header.writeUInt32LE(data.length, 24);
+      header.writeUInt32LE(length, 20);
+      header.writeUInt32LE(length, 24);
       header.writeUInt16LE(file.entry.length, 28);
-      header.writeUInt32LE(offset, 42);
+      header.writeUInt32LE(start, 42);
       central.push(header, file.entry);
-      await out.write(Buffer.concat([local, file.entry]));
-      await out.write(data);
-      offset += 30 + file.entry.length + data.length;
       count += 1;
-      job.done += file.size;
     }
     const centralBytes = Buffer.concat(central);
     const end = Buffer.alloc(22);
@@ -183,7 +206,8 @@ async function pack(userId, job) {
     end.writeUInt16LE(count, 10);
     end.writeUInt32LE(centralBytes.length, 12);
     end.writeUInt32LE(offset, 16);
-    await out.write(Buffer.concat([centralBytes, end]));
+    const tail = Buffer.concat([centralBytes, end]);
+    await out.write(tail, 0, tail.length, offset);
     await out.close();
   } catch (error) {
     await out.close().catch(() => {});

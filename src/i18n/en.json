@@ -91,11 +91,9 @@
     "data": "Data",
     "dataExport": "Export",
     "dataImport": "Import",
-    "dataHint": "Everything in your account — items, spots, photos, bookings, messages, requests — as one zip. Importing takes only a zip exported from this account, and replaces what is here now.",
-    "dataExporting": "Packing and downloading",
+    "dataHint": "Everything in your account — items, spots, photos, bookings, messages, requests — as one zip, packed on the server: you can close this and come back. The newest zip stays here to download until you export again. Importing takes only a zip exported from this account, and replaces what is here now.",
     "dataUploading": "Uploading",
     "dataImporting": "Importing",
-    "dataExported": "Exported",
     "dataImported": "Imported — reloading",
     "dataConfirm": "Replace all of your data with {{name}}? What is here now will be gone.",
     "dataImportConfirm": "Import",
@@ -106,7 +104,13 @@
     "dataNotAccount": "That zip is not an export of an account",
     "dataOtherAccount": "That zip was exported from another account",
     "dataBroken": "What is in that zip could not be read; nothing was changed",
-    "dataBusy": "An import is already under way"
+    "dataBusy": "An import is already under way",
+    "dataPacking": "Packing",
+    "dataPacked": "Your zip is ready",
+    "dataDownload": "Download",
+    "dataDownloading": "Downloading",
+    "dataDownloadFailed": "The download failed",
+    "dataNone": "There is no zip yet"
   },
   "messages": {
     "title": "Messages",

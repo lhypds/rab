@@ -206,6 +206,18 @@
   stroke-linejoin: round;
 }
 
+/* The newest zip: its name, its size and when it was made, and the button
+   that downloads it, ruled as the places above are. */
+.dataLatest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
 .dataConfirm {
   display: flex;
   flex-direction: column;

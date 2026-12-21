@@ -91,11 +91,9 @@
     "data": "データ",
     "dataExport": "エクスポート",
     "dataImport": "インポート",
-    "dataHint": "アカウントのすべてのデータ（アイテム、スポット、写真、予約、メッセージ、リクエスト）を 1 つの zip にまとめます。インポートできるのはこのアカウントからエクスポートした zip のみで、現在のデータはすべて置き換えられます。",
-    "dataExporting": "圧縮してダウンロード中",
+    "dataHint": "アカウントのすべてのデータ（アイテム、スポット、写真、予約、メッセージ、リクエスト）をサーバーで 1 つの zip にまとめます。まとめている間はこの画面を閉じても大丈夫です。最新の zip は次にエクスポートするまでダウンロードできます。インポートできるのはこのアカウントからエクスポートした zip のみで、現在のデータはすべて置き換えられます。",
     "dataUploading": "アップロード中",
     "dataImporting": "インポート中",
-    "dataExported": "エクスポートしました",
     "dataImported": "インポートしました。再読み込みします",
     "dataConfirm": "{{name}} で現在のデータをすべて置き換えますか？今のデータは失われます。",
     "dataImportConfirm": "インポート",
@@ -106,7 +104,13 @@
     "dataNotAccount": "この zip はアカウントのエクスポートではありません",
     "dataOtherAccount": "この zip は別のアカウントからエクスポートされたものです",
     "dataBroken": "zip の中身を読み込めませんでした。何も変更していません",
-    "dataBusy": "すでにインポート中です"
+    "dataBusy": "すでにインポート中です",
+    "dataPacking": "圧縮中",
+    "dataPacked": "zip の準備ができました",
+    "dataDownload": "ダウンロード",
+    "dataDownloading": "ダウンロード中",
+    "dataDownloadFailed": "ダウンロードに失敗しました",
+    "dataNone": "まだ zip がありません"
   },
   "messages": {
     "title": "メッセージ",

@@ -91,11 +91,9 @@
     "data": "数据",
     "dataExport": "导出",
     "dataImport": "导入",
-    "dataHint": "账号里的全部数据——物品、店铺、照片、预约、消息、需求——打包成一个 zip。导入只接受本账号导出的 zip，并会替换现有的全部数据。",
-    "dataExporting": "正在打包下载",
+    "dataHint": "账号里的全部数据——物品、店铺、照片、预约、消息、需求——在服务器上打包成一个 zip，打包时可以关掉这个窗口，回来再看进度。最新的 zip 会一直保留可供下载，直到下一次打包完成。导入只接受本账号导出的 zip，并会替换现有的全部数据。",
     "dataUploading": "正在上传",
     "dataImporting": "正在导入",
-    "dataExported": "已导出",
     "dataImported": "已导入，正在刷新",
     "dataConfirm": "用 {{name}} 替换你现在的全部数据？现有数据将被覆盖。",
     "dataImportConfirm": "导入",
@@ -106,7 +104,13 @@
     "dataNotAccount": "这个 zip 不是账号导出的数据",
     "dataOtherAccount": "这个 zip 是从其他账号导出的",
     "dataBroken": "无法读取这个 zip 里的数据，未做任何更改",
-    "dataBusy": "已有导入正在进行"
+    "dataBusy": "已有导入正在进行",
+    "dataPacking": "正在打包",
+    "dataPacked": "zip 已打包好",
+    "dataDownload": "下载",
+    "dataDownloading": "正在下载",
+    "dataDownloadFailed": "下载失败",
+    "dataNone": "还没有打包好的 zip"
   },
   "messages": {
     "title": "消息",
