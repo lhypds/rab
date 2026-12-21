@@ -259,6 +259,30 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法读取照片" } }
       }
     },
+    "OK" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "好" } }
+      }
+    },
+    "Uploading" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アップロード中" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在上传" } }
+      }
+    },
+    "Your items are being uploaded. Refresh once they are done." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイテムをアップロードしています。終わってから更新してください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "物品正在上传，请等上传完成后再刷新。" } }
+      }
+    },
+    "This item is being uploaded. Try again once it is done." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "このアイテムはアップロード中です。終わってからもう一度お試しください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个物品正在上传，请等上传完成后再试。" } }
+      }
+    },
     "Username" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ユーザー名" } },

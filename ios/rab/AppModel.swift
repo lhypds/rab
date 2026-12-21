@@ -43,6 +43,9 @@ final class AppModel {
     /// The items being recognized just now, by their ids — the phone's for
     /// one on the phone, rab's for one there.
     private(set) var recognizing: Set<String> = []
+    /// The items on this phone on their way to being made items on rab:
+    /// photographs going up, or waiting their turn to be made one.
+    private var publishing: Set<String> = []
     /// Everything not on rab yet is being gone through (see `recognizeAll`).
     private(set) var recognizingAll = false
     /// The spot things are collected onto, by its id: chosen from the top
@@ -144,6 +147,7 @@ final class AppModel {
         spots = []
         places = []
         recognizing = []
+        publishing = []
         recognizingAll = false
         targetSpotIds = []
     }
@@ -182,6 +186,22 @@ final class AppModel {
         } catch {
             listingsError = error.localizedDescription
         }
+    }
+
+    /// A refresh was asked for while everything was going up, and refused:
+    /// the app says so in a box.
+    var refreshRefused = false
+
+    /// The list asked for again, as the user asks for it: by an arrow or by
+    /// pulling. Not while everything not on rab yet is going up — a list
+    /// asked for before one of them was made, and come back after, would
+    /// hide it for a while.
+    func refresh() async {
+        guard !recognizingAll else {
+            refreshRefused = true
+            return
+        }
+        await loadListings()
     }
 
     /// The failure has been read: it is not said again until asking fails again.
@@ -639,6 +659,7 @@ final class AppModel {
                     switch result {
                     case .success(let made?):
                         do { try await create(made.0, made.1, refreshing: false) } catch { fail(error) }
+                        publishing.remove(made.0.id)
                     case .success(nil):
                         break
                     case .failure(let error):
@@ -656,14 +677,24 @@ final class AppModel {
     /// One of them made ready to be made an item on rab: named, where it
     /// has no name yet, and its photographs sent up. Nil where there is
     /// nothing to do: it is on rab already, or gone, or the server said
-    /// nothing of it.
+    /// nothing of it, or it is going up already. Readied, it stays among the
+    /// ones going up until whoever readied it has made it an item.
     private func readied(_ id: String) async throws -> (SavedItem, ItemBody)? {
-        guard var item = item(id), item.remoteId == nil else { return nil }
-        if !item.isRecognized {
-            guard let (named, _) = try await named(item) else { return nil }
-            item = named
+        guard var item = item(id), item.remoteId == nil, !publishing.contains(id) else { return nil }
+        publishing.insert(id)
+        do {
+            if !item.isRecognized {
+                guard let (named, _) = try await named(item) else {
+                    publishing.remove(id)
+                    return nil
+                }
+                item = named
+            }
+            return (item, try await sent(item))
+        } catch {
+            publishing.remove(id)
+            throw error
         }
-        return (item, try await sent(item))
     }
 
     // MARK: - items
@@ -747,6 +778,13 @@ final class AppModel {
     /// are its owner's to say on the website, if ever. Where it is goes up
     /// only for a thing collected at one of the account's places.
     func publish(_ item: SavedItem, refreshing: Bool = true) async throws {
+        // Going up already — by recognizeAll, or a press before this one: a
+        // second would make it twice on rab.
+        guard !publishing.contains(item.id) else {
+            throw APIError(status: 0, code: "UPLOADING", message: Language.text("This item is being uploaded. Try again once it is done."))
+        }
+        publishing.insert(item.id)
+        defer { publishing.remove(item.id) }
         let body = try await sent(item)
         try await create(item, body, refreshing: refreshing)
     }
@@ -815,6 +853,8 @@ final class AppModel {
         guard let api, let store else {
             throw APIError(status: 0, code: "LOGIN_REQUIRED", message: Language.text("Please sign in"))
         }
+        // Made an item on rab meanwhile, some other way: not a second time.
+        guard self.item(item.id)?.remoteId == nil else { return }
         let created = try await api.createItem(body)
         // Changed, perhaps, while it was going up: only where it is now is new.
         var published = self.item(item.id) ?? item

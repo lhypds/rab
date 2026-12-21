@@ -116,7 +116,7 @@ struct ItemsView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
             }
-            .pullToRefresh { await model.loadListings() }
+            .pullToRefresh { await model.refresh() }
         }
     }
 
@@ -262,7 +262,7 @@ struct ItemsView: View {
                         // square as the others, and drawn a little inside it:
                         // its line is heavier than theirs, and at the
                         // square's full size it looks the largest of them.
-                        RefreshButton(scale: BarIcon.side * 0.8 / RefreshIcon.side) { await model.loadListings() }
+                        RefreshButton(scale: BarIcon.side * 0.8 / RefreshIcon.side) { await model.refresh() }
                             .frame(width: BarIcon.side, height: BarIcon.side)
                             // A little lower than the middle: the arrowhead
                             // stands up over the ring, and the whole looks
@@ -345,7 +345,7 @@ struct ItemsView: View {
                 // Several, and one at least: the last tick does not come off.
                 several: true,
                 // The spots come with the items: asking for those again.
-                refresh: { await model.loadListings() },
+                refresh: { await model.refresh() },
                 choose: { model.toggleTargetSpot($0.id) }
             )
             .compactChoice(
@@ -363,7 +363,7 @@ struct ItemsView: View {
                 name: { $0.name },
                 chosen: { _ in false },
                 // The places come with the items: asking for those again.
-                refresh: { await model.loadListings() },
+                refresh: { await model.refresh() },
                 choose: { placePicked($0.place) }
             )
             .compactDialog(
@@ -1119,7 +1119,7 @@ struct ListingDetailView: View {
         .toolbar {
             // Asked for again by the arrow at the top, not by pulling down.
             ToolbarItem(placement: .topBarTrailing) {
-                RefreshButton(scale: 1.3) { await model.loadListings() }
+                RefreshButton(scale: 1.3) { await model.refresh() }
                     // A little lower than the middle: the arrowhead stands
                     // up over the ring, and the whole looks high without.
                     .offset(y: 1.5)
@@ -1133,7 +1133,7 @@ struct ListingDetailView: View {
             name: { $0.name },
             chosen: { $0.id == (chosenPlace?.id ?? model.place(of: listing)?.id ?? "") },
             // The places come with the items: asking for those again.
-            refresh: { await model.loadListings() },
+            refresh: { await model.refresh() },
             // Only chosen: Save keeps it. The one it is at already is no change.
             choose: { choosePlace($0, for: listing) }
         )

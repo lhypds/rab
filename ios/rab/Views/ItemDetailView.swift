@@ -197,7 +197,7 @@ struct ItemDetailView: View {
         .toolbar {
             // Asked for again by the arrow at the top, not by pulling down.
             ToolbarItem(placement: .topBarTrailing) {
-                RefreshButton(scale: 1.3) { await model.loadListings() }
+                RefreshButton(scale: 1.3) { await model.refresh() }
                     // A little lower than the middle: the arrowhead stands
                     // up over the ring, and the whole looks high without.
                     .offset(y: 1.5)
@@ -221,7 +221,7 @@ struct ItemDetailView: View {
             name: { $0.name },
             chosen: { isShownPlace($0, of: item) },
             // The places come with the items: asking for those again.
-            refresh: { await model.loadListings() },
+            refresh: { await model.refresh() },
             // Only chosen: Save keeps it.
             choose: { choosePlace($0, for: item) }
         )

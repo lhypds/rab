@@ -642,9 +642,17 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         // The items' screen is the app; where nobody is signed in, the way in
         // stands over it, in the middle, until somebody is.
         ItemsView()
+            // A refresh asked for while everything is going up: refused, and
+            // said so, wherever in the app it was asked for.
+            .alert("Uploading", isPresented: $model.refreshRefused) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Your items are being uploaded. Refresh once they are done.")
+            }
             .overlay {
                 if !model.isSignedIn {
                     // In the middle as it first stands — a name and a button —
